@@ -91,4 +91,12 @@ button,input,select{font:inherit}
 .diagnosis-v2 .result-screen .v2-paragraph+.v2-paragraph{margin-top:1em}
 .diagnosis-v2 .result-screen .action-box ul{padding:0;list-style:none}
 .diagnosis-v2 .result-screen .action-box li::before{content:none}
-.diagnosis-v2 .v2-save-note,.diagnosis-v2 .v2-review-note{display:block;text-align:center;font-size:12px;color:#6d6265;margin:12px auto}
+.diagnosis-v2 .v2-save-note{display:block;text-align:center;font-size:12px;color:#6d6265;margin:12px auto}
+.diagnosis-v2 .start-screen .lead{width:100%;margin-bottom:22px;line-height:1.85}
+.diagnosis-v2 .v2-start-promise{display:block;margin-top:10px}
+.diagnosis-v2 :is(.start-screen .lead,.profile-screen h2,.question-screen h2,.loading-screen h2,.result-hero h2,.offer-panel h3,.action-box h3){line-break:strict;text-wrap:balance}
+.diagnosis-v2 :is(.profile-fields .field-note,.question-note,.option-btn,.keyword-guide,.v2-paragraph){line-break:strict;text-wrap:pretty}
+.diagnosis-v2 .profile-fields .field-note{font-size:11px;line-height:1.7}
+.diagnosis-v2 .question-screen h2{font-size:clamp(18px,5vw,20px)}
+.diagnosis-v2 .v2-question-phrase{display:inline-block;max-inline-size:100%;text-wrap:balance}
+.diagnosis-v2 .option-btn{min-height:46px;padding-inline:14px}

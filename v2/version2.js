@@ -401,20 +401,87 @@ function renderVersion2Result() {
   showScreen('result-screen');
 }
 
+const v2QuestionPhrases = {
+  relationship_kind:['彼との関係に一番近いものを','教えてください'],
+  elapsed:['彼と別れてから、','どのくらい経ちますか？'],
+  initiator:['別れを最初に切り出したのは','どちらですか？'],
+  breakup_style:['別れ方で一番近いものは','どれですか？'],
+  breakup_reason:['彼から伝えられた','別れの理由で、','一番近いものはどれですか？'],
+  breakup_words:['別れ際や別れた後、','彼から言われた言葉は','ありますか？'],
+  relationship_status:['現在の2人の状況や、','付き合っていた頃の関係で、','当てはまるものを','教えてください'],
+  contact_path:['現在、彼との','連絡手段はありますか？'],
+  trigger:['彼との関係で、','特に不安になりやすかったのは','どんな時ですか？'],
+  thought:['不安になった時、','頭の中に浮かびやすかった','言葉はどれですか？'],
+  anxious_actions:['不安になった時、','実際にしていたことを','教えてください。'],
+  self_abandon:['彼との関係で、','自分を後回しにしていた','ことはありますか？'],
+  partner_reaction:['あなたが不安になった時、','彼はどう反応することが','多かったですか？'],
+  repeat_pattern:['過去に付き合った相手とも、','似たようなことは','ありましたか？'],
+  current_self:['今、彼から反応がない時の','自分に一番近いものは','どれですか？'],
+  past_experience:['これまでの人間関係で、','経験したことに近いものは','ありますか？'],
+  belief:['恋愛をしているとき、','繰り返し考えやすいことは','ありますか？'],
+  why_reconcile:['なぜ彼と','復縁したいですか？'],
+  desired_relation:['彼と復縁した後、','どんな2人でいたいですか？'],
+  reconcile_needs:['彼と復縁するために、','今のあなたには何が','必要だと思いますか？'],
+  reply_state:['彼との現在のやり取りで、','一番近いものはどれですか？'],
+  meeting_state:['あなたが「会おう」と伝えたら、','彼はどんな反応を','しそうですか？'],
+  interaction_state:['今の彼との会話や空気感で、','近いものを教えてください。'],
+  block_trigger:['ブロックや連絡拒否の前に、','何がありましたか？'],
+  after_block:['その後、','別の方法で連絡しましたか？'],
+  current_distance:['今の彼が望んでいる距離について、','一番近いと思うものは','どれですか？'],
+  last_contact:['彼と最後に','直接やり取りした時の状態で、','一番近いものはどれですか？'],
+  lost_contact_reason:['現在の連絡先や居場所が','分からなくなった理由は','何ですか？'],
+  safe_contact_path:['彼の意思を尊重したうえで','使える接点は、','現在残っていますか？']
+};
+
+function renderV2QuestionText(node,q) {
+  const text = q.text.replace(/<br\s*\/?>/gi,'');
+  let phrases = v2QuestionPhrases[q.key];
+  if (q.key === 'elapsed' && text.startsWith('彼と距離が')) phrases = ['彼と距離ができてから、','どのくらい経ちますか？'];
+  if (q.key === 'relationship_duration') phrases = text.startsWith('彼と恋人に')
+    ? ['彼と恋人に近い関係だった','期間は、どのくらいですか？']
+    : ['彼との交際期間は、','どのくらいですか？'];
+  if (!phrases || phrases.join('') !== text) {
+    node.textContent = text;
+    return;
+  }
+  node.replaceChildren(...phrases.flatMap((phrase,i) => {
+    const span = document.createElement('span');
+    span.className = 'v2-question-phrase';
+    span.textContent = phrase;
+    return i ? [document.createElement('wbr'),span] : [span];
+  }));
+}
+
+function renderV2QuestionNote(node,note = '') {
+  const split = note.startsWith('複数選択・任意｜') ? note.indexOf('｜') : note.startsWith('複数選択できます。') ? note.indexOf('。') + 1 : -1;
+  if (split < 0) {
+    node.textContent = note;
+    return;
+  }
+  node.replaceChildren(
+    document.createTextNode(note.slice(0,split)),
+    document.createElement('br'),
+    document.createTextNode(note.slice(split).replace(/^｜/,''))
+  );
+}
+
 function initializeVersion2() {
   document.body.classList.add('diagnosis-v2');
   installV2Profile('user');
   installV2Profile('partner');
-  setLines('start-lead',['全23〜24問','今の2人のことを思い浮かべながら、あなたにいちばん近い答えを選んでください','回答をもとに、あなた専用の復縁カルテをお渡しします']);
+  setLines('start-lead',['今の彼とのことを思い浮かべながら','あなたに一番近い答えを選んでください。']);
+  const promise = document.createElement('span');
+  promise.className = 'v2-start-promise';
+  promise.append('あなたの回答をもとに、',document.createElement('br'),'あなた専用の復縁カルテをお渡しします。');
+  $('start-lead').append(promise);
   document.querySelector('.duration-note').hidden = true;
+  document.querySelector('.start-note').hidden = true;
+  $('start-btn').textContent = '無料で診断を始める';
   $('partner-profile-next-btn').textContent = '診断へ進む';
   document.querySelector('#loading-screen > p').textContent = '回答をつなぎ合わせ、今の2人に合う進め方を整理しています';
   const analysis = document.querySelectorAll('.analysis-item');
   analysis[4].replaceChildren(document.createTextNode('回答から読み取れる状況を整理'));
-  const startNote = document.createElement('small');
-  startNote.className = 'v2-review-note';
-  startNote.textContent = 'バージョン2・確認用（回答は送信されません）';
-  $('start-btn').after(startNote);
+  $('result-heading').querySelectorAll('br').forEach(node => node.replaceWith(document.createElement('wbr')));
   document.querySelector('.stage-panel').hidden = true;
   document.querySelector('.judge-note').hidden = true;
   $('past-chain').hidden = true;

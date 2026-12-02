@@ -257,8 +257,10 @@ function renderQuestion() {
   $('progress-bar').style.width = `${((currentIndex + 1) / total) * 100}%`;
   $('phase-label').textContent = v2Mode ? (q.phase || 'あなたに合わせた確認') : currentIndex < 7 ? '別れ方と今の2人' : currentIndex < 14 ? 'あなたの恋愛反応' : currentIndex < 17 ? (conceptMode === 'selfesteem' ? '自己肯定感の背景' : 'ハートの背景') : 'あなたに合わせた確認';
   $('question-number').textContent = `Q${currentIndex + 1}`;
-  $('question-text').innerHTML = q.text;
-  $('question-note').textContent = q.note || '';
+  if (v2Mode) renderV2QuestionText($('question-text'),q);
+  else $('question-text').innerHTML = q.text;
+  if (v2Mode) renderV2QuestionNote($('question-note'),q.note);
+  else $('question-note').textContent = q.note || '';
   $('question-note').hidden = !q.note;
   $('branch-message').hidden = currentIndex !== (v2Mode ? total - 3 : 17);
   $('options-container').innerHTML = '';
