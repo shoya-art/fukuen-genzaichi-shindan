@@ -269,7 +269,9 @@ function renderQuestion() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'option-btn';
-    button.textContent = typeof opt === 'string' ? opt : opt.text;
+    const label = typeof opt === 'string' ? opt : opt.text;
+    if (v2Mode) renderV2OptionText(button,label);
+    else button.textContent = label;
     if (q.multiple && selected.includes(optionIndex)) button.classList.add('selected');
     if (q.max && selected.length >= q.max && !selected.includes(optionIndex) && !opt.exclusive) button.disabled = true;
     button.addEventListener('click', () => q.multiple ? toggleMultiple(optionIndex) : chooseSingle(optionIndex));

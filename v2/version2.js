@@ -19,10 +19,10 @@ function v2Questions(relationshipKind) {
   ];
   const contact = byKey('contact_path');
   contact.options[2] = option('職場・学校・趣味・共通の知人などで接点がある',{contact:1});
-  contact.options[4] = option('彼にブロックされている（ほかの連絡手段が残っている場合も含む）',{contact:3,flag:'blocked'});
+  contact.options[4] = option('彼にブロックされている',{contact:3,flag:'blocked'});
   byKey('trigger').options.splice(-1,0,option('会えない日に、彼が何をしているか分からなかった時',{tag:'monitoring'}));
   byKey('anxious_actions').options.splice(-1,0,
-    option('寂しくても「大丈夫」と言って、本音は伝えなかった',{heart:2,tag:'self_suppress'}),
+    option('寂しくても「大丈夫」と言って、本音は言えなかった',{heart:2,tag:'self_suppress'}),
     option('言葉で伝えられず、不機嫌な態度に出た',{heart:2,tag:'emotional'})
   );
   byKey('self_abandon').options.splice(-1,0,
@@ -331,11 +331,43 @@ function v2CurrentScene(name,flags) {
   };
 }
 
+function protectV2Words(node,text) {
+  const protectedWords = /((?:ぴったりな|僕と一緒に|もう一度付き合う|公式LINE))/g;
+  text.split(protectedWords).forEach((part,i) => {
+    if (!part) return;
+    if (i % 2 === 0) {
+      node.append(document.createTextNode(part));
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'v2-keep';
+    span.textContent = part;
+    node.append(span);
+  });
+}
+
+function renderV2ResultLines(node,lines) {
+  node.replaceChildren();
+  lines.forEach((line,i) => {
+    if (i) node.append(document.createElement('br'));
+    protectV2Words(node,i < lines.length - 1 ? line.replace(/[、，,]$/,'') : line);
+  });
+}
+
+function v2ActionHeading(node,title) {
+  const [label,...description] = title.split('｜');
+  const content = description.join('｜');
+  const lines = content === '今の2人にぴったりな、次の動き方を知る' ? ['今の2人にぴったりな','次の動き方を知る']
+    : content === '返事が来ただけで、関係を前に進めようとしない' ? ['返事が来ただけで','関係を前に進めようとしない']
+    : [content].filter(Boolean);
+  renderV2ResultLines(node,[label,...lines]);
+}
+
 function v2Paragraphs(target,paragraphs,tag = 'p') {
   target.replaceChildren(...paragraphs.filter(Boolean).map(copy => {
     const elem = document.createElement(tag);
     elem.className = 'v2-paragraph';
-    elem.textContent = copy;
+    protectV2Words(elem,copy);
     return elem;
   }));
 }
@@ -356,7 +388,8 @@ function renderVersion2Result() {
   setLines('loop-title',[reading.loopTitle]);
   setLines('heart-title',[reading.selfTitle]);
   setLines('past-title',[reading.pastTitle]);
-  setLines('partner-title',[scene.title]);
+  renderV2ResultLines($('partner-title'),scene.title === 'LINEで話すことと、もう一度付き合うことは、今は別です'
+    ? ['LINEで話すことと','もう一度付き合うことは、今は別です'] : [scene.title]);
   const loopEntries = [optionText('trigger'),optionText('thought'),selectedByKey('anxious_actions').slice(0,2).map(item => item.text).join('・')].filter(Boolean);
   $('reaction-loop').replaceChildren(...loopEntries.flatMap((line,i) => {
     const node = document.createElement('div');
@@ -380,8 +413,8 @@ function renderVersion2Result() {
   ] : [])],'span');
   const action = document.querySelector('.action-panel');
   action.querySelector('.panel-label b').textContent = '5';
-  action.querySelector('.do h3').textContent = scene.doTitle;
-  action.querySelector('.dont h3').textContent = scene.dontTitle;
+  v2ActionHeading(action.querySelector('.do h3'),scene.doTitle);
+  v2ActionHeading(action.querySelector('.dont h3'),scene.dontTitle);
   v2Paragraphs($('do-list'),[...scene.do,...(needs.length && !boundaries ? [
     '今の自分に必要なこととして選んでくれた「'+needs.join('」「')+'」も、'+name+'さんに合う進め方を考えるうえで大切な答えです'
   ] : [])],'li');
@@ -391,7 +424,8 @@ function renderVersion2Result() {
   offer.hidden = !route;
   $('member-panel').hidden = true;
   if (route) {
-    offer.querySelector('h3').textContent = route.title;
+    renderV2ResultLines(offer.querySelector('h3'),consult
+      ? ['ここからの復縁作戦を','僕と一緒に考えましょう！'] : [route.title]);
     $('keyword-copy').textContent = route.lead(name);
     $('result-keyword').textContent = route.word;
     $('copy-keyword-btn').textContent = '「'+route.word+'」をコピーする';
@@ -399,6 +433,77 @@ function renderVersion2Result() {
     offer.querySelector('.manual-followup-note').hidden = !consult;
   }
   showScreen('result-screen');
+}
+
+// Use the same rule as V1's result copy: break between complete phrases
+// and omit the comma at the visible end of a manually broken line.
+const v2OptionLineBreaks = new Map([
+  '付き合ってはいなかったけど、|恋人に近い関係だった',
+  '直接会ったことはなく、|LINEやSNSでやり取りしていた',
+  '自分から別れたため、|彼から理由は聞いていない',
+  '職場・学校・趣味・共通の知人などで|接点がある',
+  '会えない日に、彼が何をしているか|分からなかった時',
+  '「どうして私の気持ちを|分かってくれないの？」',
+  '寂しくても「大丈夫」と言って、|本音は言えなかった',
+  '自分がしたことと同じくらい、|彼にも返してほしいと思っていた',
+  '自分にとって当たり前のことを、|彼にも求めていた',
+  '自分が我慢していたため、|彼は気づいていなかった',
+  '家族の機嫌を見て、|頼みごとや自分の希望を言えなかった',
+  '家族に心配をかけたくなくて、|困っていても「大丈夫」と言っていた',
+  '失敗すると誰かと比べられたり、|できたときだけ褒められたりした',
+  '寂しかったり困っていたりしても、|気持ちを聞いてもらえなかった',
+  '家族と離れたり家庭の状況が変わったりして、|安心できる居場所が変わった',
+  '学校や職場で、|仲間に入れてもらえないことがあった',
+  '本音を話したら「気にしすぎ」などと言われ、|話しづらくなった',
+  '仲が良かった人が、|理由が分からないまま急に離れていった',
+  '周りに合わせているときだけ、|仲間に入れてもらえると感じた',
+  '信じていた相手に浮気をされたり、|大きな嘘をつかれたりした',
+  '恋人から急に別れを告げられたり、|連絡が途切れたりした',
+  '寂しいと伝えたら「重い」と言われて、|その後は言いにくくなった',
+  '自分ばかりが予定や気持ちを合わせて、|関係を続けていた',
+  '少し距離を感じると、|このまま相手が離れていきそうに思う',
+  '相手が仕事や友達を優先すると、|私は大事にされていない気がする',
+  '「好き」と言ってもらえなかったり、|確認できなかったりすると|安心しづらい',
+  '「会いたい」「寂しい」と言うと、|重いと思われそう',
+  '意見が違うときに本音を言うと、|関係が悪くなりそう',
+  '自分が折れたり我慢したりすれば、|関係は続くと思う',
+  '相手の態度が変わると、|私が何か悪いことをしたのかもと思う',
+  'もっと頑張ったり役に立ったりしないと、|大切にしてもらえない気がする',
+  '相手から求められていないと、|自分に自信が持てなくなる',
+  '素の自分を見せたら、|いつか好かれなくなる気がする',
+  '相手がどうしているか分からない時間は、|何か悪いことを想像してしまう',
+  '相手を信じたいと思っても、|また裏切られたり|傷ついたりするのが怖い',
+  '自分のことを理解してくれて、|弱い部分も見せられた',
+  '今までの恋愛で、|一緒にいる時間が一番楽しかった',
+  '彼の人柄や、|仕事・物事に向き合う姿勢を尊敬している',
+  '趣味や価値観が合い、|彼といることで自分も成長できた',
+  '結婚や同棲を話していた、|または彼と叶えたい未来がある',
+  '彼が返信できない日も、|自分の時間を楽しめるようになりたい',
+  '不安になっても、|深読みしすぎず一度落ち着いて考えたい',
+  '気持ちが高ぶったときも、|落ち着いて言葉で伝えたい',
+  '相手に合わせすぎず、|本音や自分の意見を伝えたい',
+  'お互いの考えや予定を大切にしながら、|付き合えるようになりたい',
+  '自分自身に自信を持ち、|ありのままの自分を好きになりたい',
+  '恋愛以外でも、|自分らしく過ごせるようになりたい',
+  '嫌いというより、|どう接すればいいか迷っていると思う',
+  '長期間連絡していないうちに|分からなくなった',
+  '共通の知人などを通して|近況を知ることはある',
+  '接点はあるが、|連絡に使うべきではないと思う'
+].map(value => [value.replace(/\|/g,''),value.split('|')]));
+
+function renderV2OptionText(button,label) {
+  const lines = v2OptionLineBreaks.get(label);
+  if (!lines) {
+    button.textContent = label;
+    return;
+  }
+  button.setAttribute('aria-label',label);
+  button.replaceChildren(...lines.map((line,i) => {
+    const span = document.createElement('span');
+    span.className = 'v2-option-line';
+    span.textContent = i < lines.length - 1 ? line.replace(/[、，,]$/,'') : line;
+    return span;
+  }));
 }
 
 const v2QuestionPhrases = {
