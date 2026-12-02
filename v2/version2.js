@@ -333,7 +333,7 @@ function v2CurrentScene(name,flags) {
 
 function protectV2Words(node,text) {
   // Keep enough of each sentence ending together that a suffix never stands alone.
-  const protectedWords = /((?:「[^」\n]{1,15}」|次の動き方|復縁の進め方|知ることが大切です|知ることです|当てはまりません|そのまま|やり取り|[^\s、。！？]{2,6}(?:ではありません|ませんでした|ありません|でした|でしょう|ません|です|ます)(?=[。！？\n]|$)[。！？]?|ぴったりな|僕と一緒に|もう一度付き合う|公式LINE))/g;
+  const protectedWords = /((?:「[^」\n]{1,15}」[、。！？]?|次の動き方|復縁の進め方|知ることが大切です|知ることです|当てはまりません|そのまま|やり取り|[^\s、。！？]{2,6}(?:ではありません|ませんでした|ありません|でした|でしょう|ません|です|ます)(?=[。！？\n]|$)[。！？]?|ぴったりな|僕と一緒に|もう一度付き合う|公式LINE))/g;
   text.split(protectedWords).forEach((part,i) => {
     if (!part) return;
     if (i % 2 === 0) {
