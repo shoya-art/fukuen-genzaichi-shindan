@@ -424,11 +424,11 @@ function renderVersion2Result() {
   const followup = offer.querySelector('.manual-followup-note');
   followup.hidden = routeKey !== 'consult';
   if (route) {
-    renderV2ResultLines(offer.querySelector('h3'),['ここからの復縁作戦を','僕と一緒に考えましょう！']);
-    renderV2ResultLines($('keyword-copy'),[name+'さんにぴったりの復縁方法を','僕も一緒に考えます']);
+    renderV2ResultLines(offer.querySelector('h3'),['ここからの復縁作戦は','僕と一緒に考えましょう。']);
+    renderV2ResultLines($('keyword-copy'),[name+'さんにぴったりの復縁方法を','僕も一緒に考えます！']);
     renderV2ResultLines(offer.querySelector('.keyword-guide'),[
       'この診断を受け取った公式LINEに戻って',
-      '下のキーワードをそのまま送ってください'
+      '下のキーワードをそのまま送ってください！'
     ]);
     $('result-keyword').textContent = route.word;
     $('copy-keyword-btn').textContent = '「'+route.word+'」をコピーする';
