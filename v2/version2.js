@@ -167,16 +167,16 @@ function readV2Profile(side) {
 }
 
 const v2LineRoutes = {
-  consult:{word:'未来設計',title:'ここからの復縁作戦を僕と一緒に考えましょう！',
-    lead:name => name+'さんの回答を僕が確認して、今の2人なら何から始めるのがいいか、一緒に考えます'},
-  income:{word:'後悔しない',title:'今の自分に合う進め方を見つけましょう',
-    lead:() => '自分で進める方法も、一度相談して整理する方法もあります。今の自分に合う取り組み方を、LINEで選べます'},
-  student:{word:'彼を諦めない',title:'今の生活の中で、できることから始めましょう',
-    lead:() => '彼を大切に思う気持ちはそのままで大丈夫です。今の生活の中で無理なく始められる方法を、LINEで選べます'},
-  young:{word:'初めての復縁',title:'まずは、今の気持ちを整理することから',
-    lead:() => '今すぐ答えを出さなくても大丈夫です。気持ちを整理するところから始められる無料の内容を、LINEでお届けします'},
-  relationship:{word:'自分を変える',title:'いまは、自分の気持ちを整えることから',
-    lead:() => '自分を責めずに、今の気持ちや繰り返しやすい考え方を整理するための無料コンテンツを、LINEでお届けします'}
+  consult:{word:'未来設計',title:['ここからの復縁作戦を','僕と一緒に考えましょう！'],
+    lead:name => [name+'さんの回答を僕が確認して','今の2人に合う進め方を一緒に考えます']},
+  income:{word:'後悔しない',title:['自分に合う取り組み方を','見つけたい方へ'],
+    lead:() => ['教材を読んで自分で進める方法も','一度相談して方向を決める方法もあります']},
+  student:{word:'彼を諦めない',title:['今の生活に合った方法から','始めたい方へ'],
+    lead:() => ['彼を大切に思う気持ちはそのままで','今の生活の中で無理なく','続けられる方法をご案内します']},
+  young:{word:'初めての復縁',title:['別れたあとの気持ちを','整理したい方へ'],
+    lead:() => ['今すぐ答えを出さなくても大丈夫です','まずは無料で読める内容から始められます']},
+  relationship:{word:'自分を変える',title:['今は、自分の気持ちを','整えるところから'],
+    lead:() => ['彼への連絡方法ではなく','今の気持ちや恋愛の傾向を整理したい方へ','無料の内容をご案内します']}
 };
 
 function chooseV2LineRoute(flags, info) {
@@ -238,7 +238,7 @@ function v2Reading(name) {
       '今回の回答では、不安になっても気持ちを落ち着けられた場面がありました',
       '恋愛で気持ちが揺れること自体は悪いことではありません。あのとき落ち着けたのは何が違ったのかという視点も、自分の傾向を知る手がかりになります'
     ] : [
-      quoteSentence+(actionQuote ? '。そのときの行動として選んだのは'+actionQuote+'です' : ''),
+      quoteSentence+(actionQuote ? '。そのときにしていたことは、'+actionQuote+'と答えてくれました' : ''),
       text.loop.replace('あやこさん',name+'さん'),
       text.effect.replace('あやこさん',name+'さん'),
       '別れに至った理由を1人で背負う必要はありません。まずは、彼の反応が変わったときに、どんな考えと行動がセットになっていたか。今回見えてきたのは、その部分です'
@@ -321,7 +321,7 @@ function v2CurrentScene(name,flags) {
       'ここで見るのは、返信の早さだけじゃありません。聞いたことに答えてくれるだけなのか、彼からも質問や話題が出るのか。今の2人を考えるなら、そこを分けて見ることが大事です'],
     doTitle:'今やること｜今の2人にぴったりな、次の動き方を知る',
     do:['今'+name+'さんに必要なのは、彼に何かを送ることではなく、今の2人にぴったりな次の動き方を知ることです',
-      [present,hisWords].filter(Boolean).join('\n'),
+      [present,hisWords].filter(Boolean).join('。'),
       meeting === 'すでに誘って断られた' ? '会う誘いを断られた事実は、返信が来ることとは分けて考える必要があります。まずは、彼の意思を尊重したうえで今の状況に合う進め方を知ることです'
         : 'この状況で、返信が来るのを待つだけでは、次に会う話へ進むきっかけは作れません。彼が「また会ってみようかな」と思える関係を作るために、まずは今の'+name+'さんと彼に合った復縁の進め方を知ることが大切です'],
     dontTitle:'今はやらないこと｜返事が来ただけで、関係を前に進めようとしない',
@@ -332,7 +332,8 @@ function v2CurrentScene(name,flags) {
 }
 
 function protectV2Words(node,text) {
-  const protectedWords = /((?:ぴったりな|僕と一緒に|もう一度付き合う|公式LINE))/g;
+  // Keep enough of each sentence ending together that a suffix never stands alone.
+  const protectedWords = /((?:[^\s、。！？]{2,6}(?:ではありません|ませんでした|ありません|でした|でしょう|ません|です|ます)(?=[。！？\n]|$)[。！？]?|ぴったりな|僕と一緒に|もう一度付き合う|公式LINE))/g;
   text.split(protectedWords).forEach((part,i) => {
     if (!part) return;
     if (i % 2 === 0) {
@@ -356,11 +357,14 @@ function renderV2ResultLines(node,lines) {
 
 function v2ActionHeading(node,title) {
   const [label,...description] = title.split('｜');
-  const content = description.join('｜');
-  const lines = content === '今の2人にぴったりな、次の動き方を知る' ? ['今の2人にぴったりな','次の動き方を知る']
-    : content === '返事が来ただけで、関係を前に進めようとしない' ? ['返事が来ただけで','関係を前に進めようとしない']
-    : [content].filter(Boolean);
-  renderV2ResultLines(node,[label,...lines]);
+  const content = description.join('｜').replace(/([なで])、/g,'$1');
+  node.textContent = label;
+  if (!content) return;
+  const subtitle = document.createElement('span');
+  subtitle.className = 'v2-action-subtitle';
+  subtitle.textContent = content;
+  subtitle.style.setProperty('--v2-caption-characters',String(Array.from(content).length));
+  node.append(document.createElement('br'),subtitle);
 }
 
 function v2Paragraphs(target,paragraphs,tag = 'p') {
@@ -424,9 +428,8 @@ function renderVersion2Result() {
   offer.hidden = !route;
   $('member-panel').hidden = true;
   if (route) {
-    renderV2ResultLines(offer.querySelector('h3'),consult
-      ? ['ここからの復縁作戦を','僕と一緒に考えましょう！'] : [route.title]);
-    $('keyword-copy').textContent = route.lead(name);
+    renderV2ResultLines(offer.querySelector('h3'),route.title);
+    renderV2ResultLines($('keyword-copy'),route.lead(name));
     $('result-keyword').textContent = route.word;
     $('copy-keyword-btn').textContent = '「'+route.word+'」をコピーする';
     $('copy-status').textContent = '';
@@ -463,7 +466,7 @@ const v2OptionLineBreaks = new Map([
   '自分ばかりが予定や気持ちを合わせて、|関係を続けていた',
   '少し距離を感じると、|このまま相手が離れていきそうに思う',
   '相手が仕事や友達を優先すると、|私は大事にされていない気がする',
-  '「好き」と言ってもらえなかったり、|確認できなかったりすると|安心しづらい',
+  '「好き」と言ってもらえなかったり、|確認できなかったりすると安心しづらい',
   '「会いたい」「寂しい」と言うと、|重いと思われそう',
   '意見が違うときに本音を言うと、|関係が悪くなりそう',
   '自分が折れたり我慢したりすれば、|関係は続くと思う',
@@ -472,7 +475,7 @@ const v2OptionLineBreaks = new Map([
   '相手から求められていないと、|自分に自信が持てなくなる',
   '素の自分を見せたら、|いつか好かれなくなる気がする',
   '相手がどうしているか分からない時間は、|何か悪いことを想像してしまう',
-  '相手を信じたいと思っても、|また裏切られたり|傷ついたりするのが怖い',
+  '相手を信じたいと思っても、|また裏切られたり傷ついたりするのが怖い',
   '自分のことを理解してくれて、|弱い部分も見せられた',
   '今までの恋愛で、|一緒にいる時間が一番楽しかった',
   '彼の人柄や、|仕事・物事に向き合う姿勢を尊敬している',
