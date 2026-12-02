@@ -168,16 +168,58 @@ function readV2Profile(side) {
 
 const v2LineRoutes = {
   consult:{word:'未来設計',title:['ここからの復縁作戦を','僕と一緒に考えましょう！'],
-    lead:name => [name+'さんの回答を僕が確認して','今の2人に合う進め方を一緒に考えます']},
+    lead:name => [name+'さんにぴったりの復縁方法を','僕も一緒に考えます']},
   income:{word:'後悔しない',title:['自分に合う取り組み方を','見つけたい方へ'],
-    lead:() => ['教材を読んで自分で進める方法も','一度相談して方向を決める方法もあります']},
+    lead:name => [name+'さんと彼に合う進め方を','ここから整理していきましょう']},
   student:{word:'彼を諦めない',title:['今の生活に合った方法から','始めたい方へ'],
-    lead:() => ['彼を大切に思う気持ちはそのままで','今の生活の中で無理なく','続けられる方法をご案内します']},
+    lead:name => [name+'さんの気持ちも大切にしながら','今できることを一つずつ考えていきましょう']},
   young:{word:'初めての復縁',title:['別れたあとの気持ちを','整理したい方へ'],
-    lead:() => ['今すぐ答えを出さなくても大丈夫です','まずは無料で読める内容から始められます']},
+    lead:name => [name+'さんは今すぐ答えを出さなくて大丈夫です','自分の気持ちを整理することから始めましょう']},
   relationship:{word:'自分を変える',title:['今は、自分の気持ちを','整えるところから'],
-    lead:() => ['彼への連絡方法ではなく','今の気持ちや恋愛の傾向を整理したい方へ','無料の内容をご案内します']}
+    lead:name => [name+'さんが少しでも落ち着けるように','まずは自分の気持ちを整理していきましょう']}
 };
+
+function v2KeywordSituation(routeKey,flags) {
+  const reply = optionText('reply_state');
+  const meeting = optionText('meeting_state');
+  if (flags.has('blocked')) {
+    return '彼にブロックされていると答えてくれましたね。今は、別の方法で連絡するより、彼が示した距離を尊重するときです';
+  }
+  if (flags.has('new_partner')) {
+    return '彼には今、交際している相手がいます。こちらから距離を縮めようとするより、今の関係を尊重することが大切です';
+  }
+  if (flags.has('married') || flags.has('affair')) {
+    return '今は、答えてくれた2人の状況を無理に変えようとせず、自分がどんな関係を望んでいるかを考えるときです';
+  }
+  if (routeKey === 'young') {
+    const trigger = optionText('trigger');
+    if (trigger && trigger !== '特に強く不安になることはなかった') {
+      return '不安を感じやすかったのは「'+trigger+'」だったんですね';
+    }
+    return '別れたあとだからこそ、今の自分の気持ちを落ち着いて考える時間も大切です';
+  }
+  if (meeting === 'すでに誘って断られた') {
+    return '会う誘いは断られたと答えてくれましたね。今はもう一度誘う方法より、彼が示した距離をどう受け止めるかを考えるところです';
+  }
+  if (reply === '別れてからまだ連絡していない') {
+    return '別れてから、まだ連絡はしていないんですね。送る日を決める前に、別れ方に合う進め方を整理するのが先です';
+  }
+  if (reply === '既読・未読スルーが多い') {
+    return '返信が返ってこないことが多いと答えてくれましたね。今は送り足すより、2人の距離に合う進め方を整理するところです';
+  }
+  if (reply === '彼から連絡が来る' || reply === '彼から質問や話題が出る') {
+    return '彼からも話しかけてくれると答えてくれましたね。次を考えるなら、連絡の回数より、彼がどんな話題を出すかが大切です';
+  }
+  if (reply && flags.has('same_again')) {
+    return 'やり取りはできても、彼は別れ際に「また同じことになると思う」と伝えています。今はその心配を残したまま、会う話を急がないことが大切です';
+  }
+  if (reply) {
+    return 'やり取りの状況は「'+reply+'」と答えてくれましたね。返信だけで関係を進めようとせず、彼の反応に合う次の一歩を考えるところです';
+  }
+  const goal = selectedByKey('desired_relation').find(item => !item.exclusive);
+  return goal ? '「'+goal.text+'」でいたいと答えてくれましたね。今の2人に合わせて、そこへどう近づくかを考えるところです'
+    : '今は答えてくれた別れ方と、今の距離に合う進め方を整理するところです';
+}
 
 function chooseV2LineRoute(flags, info) {
   if (['married','affair','new_partner','blocked'].some(flag => flags.has(flag))) return 'relationship';
@@ -430,10 +472,19 @@ function renderVersion2Result() {
   if (route) {
     renderV2ResultLines(offer.querySelector('h3'),route.title);
     renderV2ResultLines($('keyword-copy'),route.lead(name));
+    const context = offer.querySelector('.v2-keyword-situation');
+    context.replaceChildren();
+    protectV2Words(context,v2KeywordSituation(routeKey,flags));
+    renderV2ResultLines(offer.querySelector('.keyword-guide'),[
+      'この診断を受け取った公式LINEに戻って',
+      '下のキーワードをそのまま送ってください'
+    ]);
     $('result-keyword').textContent = route.word;
     $('copy-keyword-btn').textContent = '「'+route.word+'」をコピーする';
     $('copy-status').textContent = '';
-    offer.querySelector('.manual-followup-note').hidden = !consult;
+    const followup = offer.querySelector('.manual-followup-note');
+    followup.hidden = !consult;
+    if (consult) renderV2ResultLines(followup.querySelector('p:not(.followup-title)'),['お送りいただいたLINEを確認します']);
   }
   showScreen('result-screen');
 }
@@ -594,6 +645,9 @@ function initializeVersion2() {
   document.querySelector('.judge-note').hidden = true;
   $('past-chain').hidden = true;
   $('pattern-impact').hidden = true;
+  const context = document.createElement('p');
+  context.className = 'v2-keyword-situation';
+  $('keyword-copy').before(context);
   const saveNote = document.createElement('p');
   saveNote.className = 'v2-save-note';
   saveNote.textContent = 'カルテはスクショで保存できます';

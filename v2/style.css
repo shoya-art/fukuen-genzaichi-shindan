@@ -88,6 +88,8 @@ button,input,select{font:inherit}
 .diagnosis-v2 [hidden]{display:none!important}
 .diagnosis-v2 .result-screen :is(h2,h3,p,span,b,li,button,.panel-label,.loop-step){font-weight:400}
 .diagnosis-v2 .result-screen .keyword-box{font-weight:700}
+.diagnosis-v2 .result-screen .offer-panel > h3{font-weight:700}
+.diagnosis-v2 .offer-panel .v2-keyword-situation{line-break:strict;text-wrap:pretty}
 .diagnosis-v2 .v2-keep{display:inline-block;white-space:nowrap;vertical-align:baseline}
 .diagnosis-v2 .result-screen .v2-paragraph{display:block;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere}
 .diagnosis-v2 .result-screen .v2-paragraph+.v2-paragraph{margin-top:1em}
