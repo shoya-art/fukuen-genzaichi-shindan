@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="20問で、今の彼の気持ちと、あなたが復縁するために必要なことを整理するジロー式復縁診断。">
+  <meta property="og:title" content="ジロー式 復縁診断">
+  <meta property="og:description" content="今の彼の気持ちと、これからすることを20問で整理します。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shoya-art.github.io/fukuen-genzaichi-shindan/">
+  <meta property="og:image" content="https://shoya-art.github.io/fukuen-genzaichi-shindan/images/hero-couple-photo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>ジロー式 復縁診断</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=21">
+</head>
+<body>
+  <main id="app" class="container">
+    <section id="start-screen" class="screen active start-screen">
+      <div class="hero-image-container"><img src="images/hero-couple-photo.png" alt="笑顔で過ごすカップル" class="hero-photo"></div>
+      <p id="audience-badge" class="audience-badge" hidden>サポート受講生専用</p>
+      <h1 id="start-title">ジロー式 <span>復縁診断</span></h1>
+      <p id="start-lead" class="lead">20個の質問から、<br>あなたが復縁するために必要なこと、<br>今の彼の気持ちをお伝えします。</p>
+      <p class="duration-note">回答時間の目安：約4〜5分</p>
+      <p class="start-note">正解・不正解はありません。<br>今の自分に一番近いものを選んでください。</p>
+      <button id="start-btn" class="primary-btn">無料で復縁診断を始める</button>
+    </section>
+
+    <section id="profile-screen" class="screen profile-screen">
+      <h2>あなたのことを<br>教えてください</h2>
+      <div class="profile-fields">
+        <label for="user-name-input">公式LINEで使用しているお名前</label>
+        <input id="user-name-input" class="form-control" type="text" placeholder="例：あやか" autocomplete="name">
+        <small>必ず公式LINEと同じお名前を入力してください</small>
+        <label for="user-age-input">年齢</label>
+        <div class="age-row"><input id="user-age-input" class="form-control" type="number" min="15" max="99" inputmode="numeric" placeholder="例：28"><span>歳</span></div>
+        <label for="user-job-select">現在のお仕事</label>
+        <select id="user-job-select" class="form-control">
+          <option value="">選択してください</option><option>会社員</option><option>公務員</option><option>経営者・役員</option><option>自営業・フリーランス</option><option>学生（仕事もしている）</option><option>学生</option><option>パート・アルバイト</option><option>専業主婦</option><option>休職中</option><option>求職中</option><option>無職</option>
+        </select>
+        <label for="user-income-select">現在の年収</label>
+        <select id="user-income-select" class="form-control">
+          <option value="">選択してください</option><option>200万円未満</option><option>200〜299万円</option><option>300〜399万円</option><option>400〜499万円</option><option>500〜699万円</option><option>700〜999万円</option><option>1,000万円以上</option><option>答えたくない</option>
+        </select>
+        <small class="field-note">※あなたに合った無理のないデートプランや、彼への接し方を考えるために使用します。</small>
+      </div>
+      <p id="profile-error" class="form-error" role="alert"></p>
+      <button id="profile-next-btn" class="primary-btn">彼のことを入力する</button>
+    </section>
+
+    <section id="partner-profile-screen" class="screen profile-screen partner-profile-screen">
+      <p class="screen-kicker">続いて</p>
+      <h2>彼のことも<br>教えてください</h2>
+      <div class="profile-fields">
+        <label for="partner-age-input">彼の年齢</label>
+        <div class="age-row"><input id="partner-age-input" class="form-control" type="number" min="15" max="99" inputmode="numeric" placeholder="例：30"><span>歳</span></div>
+        <label for="partner-job-select">彼の現在のお仕事</label>
+        <select id="partner-job-select" class="form-control">
+          <option value="">選択してください</option><option>会社員</option><option>公務員</option><option>経営者・役員</option><option>自営業・フリーランス</option><option>学生（仕事もしている）</option><option>学生</option><option>パート・アルバイト</option><option>休職中</option><option>求職中</option><option>無職</option><option>分からない</option>
+        </select>
+        <label for="partner-income-select">彼の現在の年収</label>
+        <select id="partner-income-select" class="form-control">
+          <option value="">選択してください</option><option>200万円未満</option><option>200〜299万円</option><option>300〜399万円</option><option>400〜499万円</option><option>500〜699万円</option><option>700〜999万円</option><option>1,000万円以上</option><option>分からない</option><option>答えたくない</option>
+        </select>
+        <small class="field-note">※2人に合った無理のないデートプランや、彼への接し方を考えるために使用します。</small>
+      </div>
+      <p id="partner-profile-error" class="form-error" role="alert"></p>
+      <button id="partner-profile-next-btn" class="primary-btn">20問の診断へ進む</button>
+      <button id="partner-profile-back-btn" class="back-btn" type="button">自分の入力へ戻る</button>
+    </section>
+
+    <section id="question-screen" class="screen question-screen">
+      <div class="progress-head"><span id="progress-label">1 / 20</span><span id="phase-label">別れ方と今の2人</span></div>
+      <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+      <div id="branch-message" class="branch-message" hidden>あなたの状況に合わせて、<br>あと3つだけ詳しく確認します</div>
+      <p id="question-number" class="question-number">Q1</p>
+      <h2 id="question-text">質問</h2>
+      <p id="question-note" class="question-note"></p>
+      <div id="options-container" class="options-container"></div>
+      <button id="multi-next-btn" class="primary-btn" hidden>選んだ内容で次へ</button>
+      <button id="back-btn" class="back-btn" type="button">前の質問へ戻る</button>
+    </section>
+
+    <section id="loading-screen" class="screen loading-screen">
+      <div class="loading-heart"><img src="images/loading-heart-chart.png" alt="回答から復縁カルテを作成しているイメージ"><span></span></div>
+      <h2>あなた専用の<br>復縁カルテを作成しています</h2>
+      <p>20問の回答をつなぎ合わせ、<br>あなたと彼の現在地を整理しています。</p>
+      <div class="analysis-list">
+        <div class="analysis-item"><b>✓</b>別れ方と現在の関係を確認</div>
+        <div class="analysis-item"><b>✓</b>恋愛中に起きていた反応を分析</div>
+        <div id="analysis-self" class="analysis-item"><b>✓</b>ハートに残っている傷を整理</div>
+        <div class="analysis-item"><b>✓</b>今の彼の気持ちを確認</div>
+        <div class="analysis-item"><b>✓</b>復縁までの現在地を判定</div>
+        <div class="analysis-item"><b>✓</b>今やること・避けたいことを作成</div>
+      </div>
+      <div class="loading-track"><div id="loading-bar"></div></div>
+      <p id="loading-status" class="loading-status">回答を読み込んでいます…</p>
+    </section>
+
+    <section id="result-screen" class="screen result-screen">
+      <header class="result-hero">
+        <p>ジロー式・復縁カルテ</p>
+        <h2 id="result-heading"><span id="result-name" class="result-person-name">あなた</span>さんにぴったりの<br>復縁方法が見つかりました</h2>
+        <img id="result-photo" src="images/result-a-couple.png" alt="診断結果を表すカップル">
+      </header>
+
+      <article class="karute-panel">
+        <div class="panel-label"><b>1</b><span><span class="result-person-name">あなた</span>さんの恋愛傾向</span></div>
+        <h3 id="loop-title"></h3>
+        <div id="reaction-loop" class="reaction-loop"></div>
+        <p id="loop-copy"></p>
+      </article>
+
+      <article class="karute-panel heart-panel">
+        <div class="panel-label"><b>2</b><span id="self-panel-label"><span class="result-person-name">あなた</span>さんのハートに残っている欠け</span></div>
+        <h3 id="heart-title"></h3>
+        <div class="heart-map">
+          <img src="images/heart-karute-multiple.png" alt="回答から見えてきた複数のハートの欠け">
+          <p id="self-map-title" class="self-map-title" hidden>回答から見えた、不安のパターン</p>
+          <div id="heart-tags" class="heart-tags"></div>
+        </div>
+        <p id="heart-copy"></p>
+      </article>
+
+      <article class="karute-panel">
+        <div class="panel-label"><b>3</b><span id="past-panel-label"><span class="result-person-name">あなた</span>さんが不安になりやすい理由</span></div>
+        <h3 id="past-title">過去の体験から、今の不安が<br>生まれている可能性があります</h3>
+        <div id="past-chain" class="past-chain"></div>
+        <p id="past-copy"></p>
+        <p id="pattern-impact" class="pattern-impact"></p>
+      </article>
+
+      <article class="karute-panel">
+        <div class="panel-label"><b>4</b>今の彼の気持ち</div>
+        <h3 id="partner-title"></h3>
+        <p id="partner-copy"></p>
+      </article>
+
+      <article class="karute-panel stage-panel">
+        <div class="panel-label"><b>5</b>別れ方から見る復縁ステージ</div>
+        <h3 id="stage-title"></h3>
+        <p id="stage-reason"></p>
+        <div class="stage-road">
+          <div data-stage="reply">返信</div><span>↓</span><div data-stage="remeet">再会</div><span>↓</span><div data-stage="reunion">復縁</div><span>↓</span><div data-stage="accelerator">アクセル</div>
+        </div>
+      </article>
+
+      <article class="karute-panel action-panel">
+        <div class="panel-label"><b>6</b>今やること・やらないこと</div>
+        <div class="action-box do"><h3>今やること</h3><ul id="do-list"></ul></div>
+        <div class="action-box dont"><h3>今はやらないこと</h3><ul id="dont-list"></ul></div>
+        <p class="judge-note">彼の一つの反応だけで、<br>次の段階へ進んでいいとは限りません。<br>自分に都合よく判断せず、<br>彼の言葉や反応を合わせて見る必要があります。</p>
+      </article>
+
+      <article id="offer-panel" class="karute-panel offer-panel">
+        <h3>ここからの動き方が重要です</h3>
+        <p id="keyword-copy"><span class="result-person-name">あなた</span>さんの診断結果を僕が確認して<br>ここからの動き方を一緒に考えます。</p>
+        <p class="keyword-guide">この診断を受け取った公式LINEに戻り<br>下の言葉をコピーして、そのまま送ってください。</p>
+        <div id="result-keyword" class="keyword-box">未来設計</div>
+        <button id="copy-keyword-btn" class="primary-btn" type="button">「未来設計」をコピーする</button>
+        <p id="copy-status" class="copy-status" aria-live="polite"></p>
+        <div class="manual-followup-note">
+          <p class="followup-title">キーワードを送ったあとは</p>
+          <p><span class="result-person-name">あなた</span>さんの診断結果を<br>僕がきちんと目を通して確認します。</p>
+          <p>確認まで少しお時間をいただきますが<br>そのまましばらくお待ちください。</p>
+          <small>※確認前に公式LINEをブロックされると<br>僕からの連絡が届かなくなるのでご注意ください。</small>
+        </div>
+      </article>
+
+      <article id="member-panel" class="karute-panel member-panel" hidden>
+        <p class="member-kicker">サポート受講生専用</p>
+        <h3>この復縁カルテを、<br>これからのサポートに<br>活かしましょう！</h3>
+        <p>回答内容をジローも確認して、<br>今の状況に合わせて<br>今後取り組むことを一緒に整理します。</p>
+        <div class="consult-points"><p>✓ 今、何から整えるべきか</p><p>✓ 彼との関係をどう進めるか</p><p>✓ サポート内で何を優先するか</p></div>
+        <div class="line-instruction member-line-instruction"><p>公式LINEへ戻って</p><strong id="member-keyword">購入者診断</strong><p>と送ってください</p><button id="copy-member-keyword-btn" type="button">「購入者診断」をコピーする</button><small>ジローが診断結果を確認して、<br>今後の進め方をご連絡します。</small></div>
+      </article>
+      <button id="close-btn" class="back-btn" type="button">画面を閉じてLINEへ戻る</button>
+    </section>
+  </main>
+  <script src="version2.js"></script>
+  <script src="main.js?v=2"></script>
+</body>
+</html>
