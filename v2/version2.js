@@ -194,7 +194,7 @@ function v2KeywordSituation(routeKey,flags) {
   if (routeKey === 'young') {
     const trigger = optionText('trigger');
     if (trigger && trigger !== '特に強く不安になることはなかった') {
-      return '不安を感じやすかったのは「'+trigger+'」だったんですね';
+      return '「'+trigger+'」に不安を感じやすかったんですね';
     }
     return '別れたあとだからこそ、今の自分の気持ちを落ち着いて考える時間も大切です';
   }
@@ -473,8 +473,8 @@ function renderVersion2Result() {
     renderV2ResultLines(offer.querySelector('h3'),route.title);
     renderV2ResultLines($('keyword-copy'),route.lead(name));
     const context = offer.querySelector('.v2-keyword-situation');
-    context.replaceChildren();
-    protectV2Words(context,v2KeywordSituation(routeKey,flags));
+    const situation = v2KeywordSituation(routeKey,flags);
+    renderV2ResultLines(context,situation.match(/[^。]+。?/g) || [situation]);
     renderV2ResultLines(offer.querySelector('.keyword-guide'),[
       'この診断を受け取った公式LINEに戻って',
       '下のキーワードをそのまま送ってください'
