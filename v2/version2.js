@@ -1,4 +1,4 @@
-// This file only changes the purchase-before self-esteem version in this review copy.
+// This file only changes the purchase-before self-esteem V2.
 function v2Questions(relationshipKind) {
   const base = coreQuestions.map((q,i) => ({
     ...q, options:[...q.options],
@@ -175,15 +175,72 @@ const v2LineRoutes = {
 };
 
 function chooseV2LineRoute(flags, info) {
-  if (['married','affair','new_partner','blocked'].some(flag => flags.has(flag))) return 'relationship';
-  if (info.age < 18) return 'young';
-  // Overseas and undecided situations do not open a new sales route in the draft.
-  if (info.region === '海外' || info.partnerRegion === '海外' || flags.has('contact_refused') || flags.has('no_contact')) return null;
-  if (info.job === '学生') return 'student';
-  if (prospectIncomeOptions.slice(0,3).includes(info.income) || info.income === '現在は収入がない') return 'income';
-  if (flags.has('no_contact') || flags.has('status_unknown') || flags.has('possible_other')) return null;
-  if (!prospectIncomeOptions.slice(3).includes(info.income)) return null;
-  return 'consult';
+  const reasons = (...pairs) => pairs.filter(([,matched]) => matched).map(([reason]) => reason);
+  const relationship = reasons(
+    ['既婚',flags.has('married')], ['不倫関係',flags.has('affair')],
+    ['彼に新しい恋人がいる',flags.has('new_partner')], ['彼からブロック',flags.has('blocked')]
+  );
+  if (relationship.length) return {routeKey:'relationship',reason:relationship.join('／')};
+  if (info.age < 18) return {routeKey:'young',reason:'本人が18歳未満'};
+  const boundary = reasons(
+    ['本人が海外在住',info.region === '海外'], ['彼が海外在住',info.partnerRegion === '海外'],
+    ['彼から連絡しないでほしいと言われた',flags.has('contact_refused')], ['連絡先や居場所が不明',flags.has('no_contact')]
+  );
+  if (boundary.length) return {routeKey:null,reason:boundary.join('／')};
+  if (info.job === '学生') return {routeKey:'student',reason:'本人が成人学生'};
+  if (prospectIncomeOptions.slice(0,3).includes(info.income) || info.income === '現在は収入がない') {
+    return {routeKey:'income',reason:info.income === '現在は収入がない' ? '本人の収入なし' : '本人年収300万円未満'};
+  }
+  const uncertain = reasons(
+    ['彼に新しい恋人がいるか不明',flags.has('status_unknown')],
+    ['彼に気になる女性がいる可能性',flags.has('possible_other')],
+    ['本人の年収不明',!prospectIncomeOptions.slice(3).includes(info.income)]
+  );
+  if (uncertain.length) return {routeKey:null,reason:uncertain.join('／')};
+  return {routeKey:'consult',reason:'成人・学生以外・本人年収300万円以上・除外条件なし'};
+}
+
+// Retain the original Google Form entries (Sheet Q1–Q7) while grouping by
+// stable question keys, not by the positions that shift between V2 branches.
+const v2AnswerColumns = {
+  'entry.1005036062':['relationship_kind','relationship_duration','elapsed','initiator','breakup_style'],
+  'entry.199990545':['breakup_reason','breakup_words','relationship_status'],
+  'entry.838626022':['contact_path','trigger','thought'],
+  'entry.1200021442':['anxious_actions','self_abandon','partner_reaction'],
+  'entry.1848582778':['repeat_pattern','current_self','past_experience','belief'],
+  'entry.1178729743':['why_reconcile','desired_relation','reconcile_needs','reply_state','meeting_state','interaction_state',
+    'block_trigger','after_block','current_distance','last_contact','lost_contact_reason','safe_contact_path']
+};
+
+function buildV2FormData({routeKey,reason}) {
+  const keyword = v2LineRoutes[routeKey]?.word ?? '表示なし';
+  const extraProfile = [
+    ['本人都道府県',profile.region], ['本人仕事内容',profile.profession], ['本人学生の就労',profile.studentWork],
+    ['彼の呼び名',profile.partnerName], ['彼の都道府県',profile.partnerRegion],
+    ['彼の仕事内容',profile.partnerProfession], ['彼の学生の就労',profile.partnerStudentWork]
+  ].filter(([, value]) => value).map(([key,value]) => `${key}:${value}`);
+  const groups = Object.fromEntries(Object.keys(v2AnswerColumns).map(entry => [entry,[]]));
+  const columnByQuestion = new Map(Object.entries(v2AnswerColumns).flatMap(([entry,keys]) => keys.map(key => [key,entry])));
+  questions.forEach((q,i) => {
+    // Keep later added questions even before they receive a dedicated group.
+    const entry = columnByQuestion.get(q.key) ?? 'entry.1178729743';
+    groups[entry].push(`Q${i + 1}:${answerSummary(i) || '未回答'}`);
+  });
+  return {
+    'entry.808125093':profile.name,
+    'entry.1761508389':[
+      `本人年齢:${profile.age}`, `本人職業:${profile.job}`, `本人年収:${profile.income}`,
+      `彼年齢:${profile.partnerAge}`, `彼職業:${profile.partnerJob}`, `彼年収:${profile.partnerIncome}`, ...extraProfile
+    ].join('｜'),
+    ...Object.fromEntries(Object.entries(groups).map(([entry,items]) => [entry,items.join('｜')])),
+    'entry.721169860':[
+      '対象:購入前','コンセプト:自己肯定感','診断版:V2',
+      `heart_score:${diagnosis.heartScore}`, `heart_level:${diagnosis.heartLevel}`, `heart_tags:${diagnosis.tags.join(',')}`,
+      `stage:${diagnosis.stage}`, `belief:${diagnosis.belief}`, `flags:${diagnosis.flags.join(',')}`,
+      `除外:${routeKey === 'consult' ? 'なし' : reason}`, `CTA:${keyword}`, `案内判定:${reason}`,
+      `相談見込み点:${diagnosis.leadScore}`, `本人年収点:${diagnosis.incomeScore}`, `連絡経路加点:${diagnosis.contactScore}`
+    ].join('｜')
+  };
 }
 
 const v2Texts = {
@@ -374,7 +431,8 @@ function v2Paragraphs(target,paragraphs,tag = 'p') {
 function renderVersion2Result() {
   const name = profile.name;
   const flags = new Set(diagnosis.flags);
-  const routeKey = chooseV2LineRoute(flags,profile);
+  const decision = chooseV2LineRoute(flags,profile);
+  const {routeKey} = decision;
   const route = v2LineRoutes[routeKey];
   const reading = v2Reading(name);
   const scene = v2CurrentScene(name,flags);
@@ -436,6 +494,7 @@ function renderVersion2Result() {
     if (routeKey === 'consult') renderV2ResultLines(followup.querySelector('p:not(.followup-title)'),['お送りいただいたLINEを確認します']);
   }
   showScreen('result-screen');
+  return decision;
 }
 
 // Use the same rule as V1's result copy: break between complete phrases
@@ -577,6 +636,10 @@ function initializeVersion2() {
   document.body.classList.add('diagnosis-v2');
   installV2Profile('user');
   installV2Profile('partner');
+  const dataNotice = document.createElement('small');
+  dataNotice.className = 'field-note';
+  dataNotice.textContent = '※回答はカルテの作成と、状況に合ったご案内のために運営側で保存します。';
+  $('user-income-select').parentElement.append(dataNotice);
   setLines('start-lead',['今の彼とのことを思い浮かべながら','あなたに一番近い答えを選んでください。']);
   const promise = document.createElement('span');
   promise.className = 'v2-start-promise';

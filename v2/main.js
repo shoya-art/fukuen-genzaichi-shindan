@@ -1,10 +1,14 @@
 const option = (text, data = {}) => ({ text, ...data });
 const question = (key, text, options, data = {}) => ({ key, text, options, ...data });
-const audienceMode = new URLSearchParams(location.search).get('audience') === 'member' ? 'member' : 'prospect';
-const conceptMode = new URLSearchParams(location.search).get('concept') === 'heart' ? 'heart' : 'selfesteem';
+const pageParams = new URLSearchParams(location.search);
+const audienceMode = pageParams.get('audience') === 'member' ? 'member' : 'prospect';
+const conceptMode = pageParams.get('concept') === 'heart' ? 'heart' : 'selfesteem';
 const v2Mode = conceptMode === 'selfesteem' && audienceMode === 'prospect';
-// This separate copy is for review only, even when served outside localhost.
-const previewMode = true;
+// Only the published purchase-before V2 can write to the existing response sheet.
+const isPublishedV2 = location.origin === 'https://shoya-art.github.io'
+  && /^\/fukuen-genzaichi-shindan\/v2\/(?:index\.html)?$/.test(location.pathname);
+const previewMode = !v2Mode || !isPublishedV2 || pageParams.get('preview') === '1' || pageParams.has('demo');
+const analyticsEnabled = false;
 const memberKeyword = conceptMode === 'selfesteem' ? '彼との復縁を叶える' : '購入者診断';
 const prospectIncomeOptions = ['200万円未満','200〜249万円','250〜299万円','300〜349万円','350〜399万円','400〜449万円','450〜499万円','500万円以上'];
 // 相談の優先順位を整理するための運用点。復縁の確率を表す点数ではありません。
@@ -177,6 +181,7 @@ let currentIndex = 0;
 let profile = { name:'', age:'', job:'', income:'', partnerAge:'', partnerJob:'', partnerIncome:'' };
 let diagnosis = null;
 let completed = false;
+let responseSubmitted = false;
 
 const $ = id => document.getElementById(id);
 const screens = ['start-screen','profile-screen','partner-profile-screen','question-screen','loading-screen','result-screen'];
@@ -227,7 +232,7 @@ function showScreen(id) {
 }
 
 function track(event, detail = {}) {
-  if (previewMode) return;
+  if (previewMode || !analyticsEnabled) return;
   const payload = { event, timestamp:new Date().toISOString(), ...detail };
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push(payload);
@@ -477,7 +482,8 @@ const actionContent = {
 
 function renderResult() {
   if (v2Mode) {
-    renderVersion2Result();
+    const decision = renderVersion2Result();
+    if (!previewMode) submitToGoogleForm(buildV2FormData(decision));
     return;
   }
   const stage = stageData[diagnosis.stage];
@@ -581,6 +587,7 @@ function renderResult() {
 }
 
 function finishDiagnosis() {
+  if (completed) return;
   completed = true;
   diagnosis = buildDiagnosis();
   track('diagnosis_complete',{heart_level:diagnosis.heartLevel,current_stage:diagnosis.stage});
@@ -608,8 +615,8 @@ function groupedAnswers(start,end) {
   return lines.join('｜');
 }
 
-function submitToGoogleForm() {
-  if (previewMode || ['localhost','127.0.0.1'].includes(location.hostname)) return;
+function submitToGoogleForm(responseData) {
+  if (previewMode || responseSubmitted) return;
   const iframe = document.createElement('iframe');
   const iframeName = `karute_${Date.now()}`;
   iframe.name = iframeName;
@@ -619,7 +626,7 @@ function submitToGoogleForm() {
   form.method = 'POST';
   form.target = iframeName;
   form.hidden = true;
-  const data = {
+  const data = responseData ?? {
     'entry.808125093':profile.name,
     'entry.1761508389':`本人年齢:${profile.age}｜本人職業:${profile.job}｜本人年収:${profile.income}｜彼年齢:${profile.partnerAge}｜彼職業:${profile.partnerJob}｜彼年収:${profile.partnerIncome}`,
     'entry.1005036062':groupedAnswers(0,2),
@@ -635,8 +642,9 @@ function submitToGoogleForm() {
     input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input);
   });
   document.body.append(iframe,form);
+  responseSubmitted = true;
   form.submit();
-  window.setTimeout(() => { iframe.remove(); form.remove(); },2500);
+  window.setTimeout(() => { iframe.remove(); form.remove(); },15000);
 }
 
 document.addEventListener('DOMContentLoaded',() => {
@@ -703,7 +711,7 @@ document.addEventListener('DOMContentLoaded',() => {
     profile = { ...profile,...extras,partnerAge,partnerJob,partnerIncome };
     $('partner-profile-error').textContent = '';
     questions = v2Mode ? [...v2Questions(), ...contactBranch] : [...coreQuestions];
-    answers = Array(v2Mode ? questions.length : 20).fill(null); currentIndex = 0; completed = false;
+    answers = Array(v2Mode ? questions.length : 20).fill(null); currentIndex = 0; completed = false; responseSubmitted = false;
     track('diagnosis_start'); renderQuestion(); showScreen('question-screen');
   });
   $('partner-profile-back-btn').addEventListener('click',() => showScreen('profile-screen'));
