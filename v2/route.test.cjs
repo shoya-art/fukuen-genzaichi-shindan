@@ -71,10 +71,23 @@ test('従来の除外・学生・年齢・他導線を維持し、候補以外�
     assert.equal(b.run("questions.some(q=>q.key==='travel_distance'||q.key==='interaction_state')"),false);
   }
   const standard = scenario();
-  assert.equal(standard.run('questions.length'),25);
+  assert.equal(standard.run('questions.length'),26);
   assert.equal(standard.run('questions.at(-1).key'),'meeting_state');
-  assert.equal(scenario({person:{age:17}}).run('questions.length'),24);
-  assert.equal(scenario({picks:{partner_girlfriend:1,girlfriend_context:1}}).run('questions.length'),26);
+  assert.equal(scenario({person:{age:17}}).run('questions.length'),25);
+  assert.equal(scenario({picks:{partner_girlfriend:1,girlfriend_context:1}}).run('questions.length'),27);
+});
+
+test('相談経験は全ルートで聞き、②と④だけ裏側の確認ポイントに載せる', () => {
+  const answer = '・他の復縁アドバイザーの個別相談を受けた␞・他の復縁サポートを有料で受けた␞・有料の占いや恋愛相談を利用した';
+  const signal = '・他の復縁アドバイザーの個別相談あり␞・有料の占い・恋愛相談の利用あり';
+  for (const [person,picks,route] of [[{},{},'consult'],[{income:'300〜349万円'},{},'first_step'],[{job:'学生'},{},'student'],[{}, {contact_path:4},'relationship']]) {
+    const b = scenario({person,picks:{...picks,past_support:[1,2,3]}});
+    assert.equal(b.run('decision.routeKey'),route);
+    assert.equal(b.run(`questions[questions.findIndex(q=>q.key==='reconcile_needs')+1].key`),'past_support');
+    assert.equal(b.run(`questions.find(q=>q.key==='past_support').options.filter(o=>o.exclusive).map(o=>o.text).join()`),'誰にも相談したことがない');
+    assert.equal(b.run(`buildV2ListPayload(decision).split('␟').slice(-2).join('|')`),`${answer}|${signal}`);
+  }
+  assert.equal(scenario({picks:{past_support:[2]}}).run(`buildV2ListPayload(decision).split('␟').at(-1)`),'␝');
 });
 
 test('表示なしを含め全ルートで既存Formに送信し、一覧用の1行を渡す', () => {
@@ -92,7 +105,7 @@ test('表示なしを含め全ルートで既存Formに送信し、一覧用の1
     const saved = post['entry.721169860'];
     assert.ok(saved.includes(`CTA:${keyword}｜案内判定:`));
     const fields = saved.split('␟V2LIST1␟')[1].split('␟');
-    assert.equal(fields.length,50);
+    assert.equal(fields.length,52);
     assert.equal(fields[0],keyword);
     assert.equal(fields[1],'テスト 名前');
     assert.equal(fields[23],'・「また同じことになると思う」␞・「もう好きじゃない」');

@@ -100,8 +100,16 @@ function v2Questions(relationshipKind, saved = new Map()) {
     option('恋愛以外でも、自分らしく過ごせるようになりたい'),
     option('まだ何を変えたいか分からない',{exclusive:true})
   ],twoChoices);
+  const supportHistory = question('past_support','復縁について、これまで誰かに<br>相談したことはありますか？',[
+    option('ジローの発信や無料プレゼントを見ている'),
+    option('他の復縁アドバイザーの個別相談を受けた',{supportSignal:'他の復縁アドバイザーの個別相談あり'}),
+    option('他の復縁サポートを有料で受けた'),
+    option('有料の占いや恋愛相談を利用した',{supportSignal:'有料の占い・恋愛相談の利用あり'}),
+    option('友人や家族に相談した'),
+    option('誰にも相談したことがない',{exclusive:true})
+  ],{multiple:true,note:'当てはまるものをすべて選んでください',phase:'自信とこれからの関係'});
   base.splice(base.length - 1,0,why);
-  base.push(needs);
+  base.push(needs,supportHistory);
   const opening = [question('relationship_kind','彼との関係に一番近いものを教えてください',[
     '恋人として付き合っていた','付き合ってはいなかったけど、恋人に近い関係だった','友達・知り合いとして関わっていた',
     '私の片思いだった','直接会ったことはなく、LINEやSNSでやり取りしていた','どれにも当てはまらない'
@@ -263,7 +271,7 @@ const v2AnswerColumns = {
   'entry.838626022':['contact_path','trigger','thought'],
   'entry.1200021442':['anxious_actions','self_abandon','partner_reaction'],
   'entry.1848582778':['repeat_pattern','current_self','past_experience','belief'],
-  'entry.1178729743':['why_reconcile','desired_relation','reconcile_needs','reply_state','travel_distance','meeting_state',
+  'entry.1178729743':['why_reconcile','desired_relation','reconcile_needs','past_support','reply_state','travel_distance','meeting_state',
     'block_trigger','after_block','current_distance','last_contact','lost_contact_reason','safe_contact_path']
 };
 
@@ -289,6 +297,10 @@ function buildV2ListPayload({routeKey,reason}, now = Date.now()) {
     profile.profession,profile.studentWork,profile.partnerName,profile.partnerAge,profile.partnerRegion,
     profile.partnerJob,profile.partnerProfession,profile.partnerStudentWork,profile.partnerIncome,
     ...questionValues,reason];
+  // Append after the existing 50 fields so earlier rows still line up with the same headers.
+  const supportHistory = selectedByKey('past_support');
+  fields.push(supportHistory.map(item => `・${item.text}`).join('\n'),
+    supportHistory.filter(item => item.supportSignal).map(item => `・${item.supportSignal}`).join('\n'));
   const encode = value => String(value ?? '').replace(/[␝␞␟]/g,' ').replace(/\r\n?|\n/g,'␞') || '␝';
   return `␟V2LIST1␟${fields.map(encode).join('␟')}`;
 }
@@ -629,6 +641,7 @@ const v2OptionLineBreaks = new Map([
   '不安になっても、|深読みしすぎず一度落ち着いて考えたい',
   '気持ちが高ぶったときも、|落ち着いて言葉で伝えたい',
   '相手に合わせすぎず、|本音や自分の意見を伝えたい',
+  '他の復縁アドバイザーの|個別相談を受けた',
   'お互いの考えや予定を大切にしながら、|付き合えるようになりたい',
   '自分自身に自信を持ち、|ありのままの自分を好きになりたい',
   '恋愛以外でも、|自分らしく過ごせるようになりたい',
@@ -674,6 +687,7 @@ const v2QuestionPhrases = {
   why_reconcile:['なぜ彼と','復縁したいですか？'],
   desired_relation:['彼と復縁した後、','どんな2人でいたいですか？'],
   reconcile_needs:['彼と復縁するために、','今のあなたには何が','必要だと思いますか？'],
+  past_support:['復縁について、','これまで誰かに相談したことは','ありますか？'],
   reply_state:['彼との現在のやり取りで、','一番近いものはどれですか？'],
   meeting_state:['あなたが「会おう」と伝えたら、','彼はどんな反応を','しそうですか？'],
   interaction_state:['今の彼との会話や空気感で、','近いものを教えてください。'],
@@ -755,7 +769,7 @@ function showAyakoDemo() {
     relationship_kind:0,relationship_duration:6,elapsed:1,initiator:2,breakup_style:0,breakup_reason:2,
     breakup_words:[0],relationship_status:[4],partner_girlfriend:0,contact_path:0,trigger:0,thought:0,
     anxious_actions:[5,9],self_abandon:3,partner_reaction:7,repeat_pattern:1,current_self:2,past_experience:[0],belief:[4],
-    why_reconcile:[1],desired_relation:[0],reconcile_needs:[3],reply_state:1,travel_distance:1,meeting_state:1
+    why_reconcile:[1],desired_relation:[0],reconcile_needs:[3],past_support:[1,3],reply_state:1,travel_distance:1,meeting_state:1
   };
   questions = v2QuestionsForProfile(new Map(Object.entries(preset)));
   answers = questions.map(q => preset[q.key] ?? null);
