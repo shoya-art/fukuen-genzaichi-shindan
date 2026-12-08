@@ -267,7 +267,9 @@ function renderQuestion() {
   if (v2Mode) renderV2QuestionNote($('question-note'),q.note);
   else $('question-note').textContent = q.note || '';
   $('question-note').hidden = !q.note;
-  $('branch-message').hidden = currentIndex !== (v2Mode ? total - 3 : 17);
+  $('branch-message').hidden = v2Mode
+    ? !['reply_state','block_trigger','last_contact'].includes(q.key)
+    : currentIndex !== 17;
   $('options-container').innerHTML = '';
   const selected = answers[currentIndex] || (q.multiple ? [] : null);
   q.options.forEach((opt, optionIndex) => {
@@ -315,9 +317,7 @@ function nextQuestion() {
   if (v2Mode) {
     const currentKey = questions[currentIndex].key;
     const saved = new Map(questions.map((q, i) => [q.key, answers[i]]));
-    const contact = selectedByKey('contact_path')[0] || {};
-    const branch = contact.flag === 'no_contact' ? noContactBranch : contact.contact >= 3 ? blockedBranch : contactBranch;
-    questions = [...v2Questions(saved.get('relationship_kind')), ...branch];
+    questions = v2QuestionsForProfile(saved);
     answers = questions.map(q => saved.get(q.key) ?? null);
     currentIndex = questions.findIndex(q => q.key === currentKey) + 1;
     if (currentIndex < questions.length) renderQuestion();
@@ -710,7 +710,7 @@ document.addEventListener('DOMContentLoaded',() => {
     if (!extras) return;
     profile = { ...profile,...extras,partnerAge,partnerJob,partnerIncome };
     $('partner-profile-error').textContent = '';
-    questions = v2Mode ? [...v2Questions(), ...contactBranch] : [...coreQuestions];
+    questions = v2Mode ? v2QuestionsForProfile() : [...coreQuestions];
     answers = Array(v2Mode ? questions.length : 20).fill(null); currentIndex = 0; completed = false; responseSubmitted = false;
     track('diagnosis_start'); renderQuestion(); showScreen('question-screen');
   });

@@ -1,0 +1,106 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = ['version2.js','main.js'].map(file => readFileSync(path.join(__dirname,file),'utf8'));
+const live = 'https://shoya-art.github.io/fukuen-genzaichi-shindan/v2/';
+const profile = {name:'テスト␟名前',age:28,region:'福岡県',income:'350〜399万円',job:'会社員',profession:'事務職',
+  partnerName:'相手',partnerAge:30,partnerRegion:'福岡県',partnerIncome:'分からない',partnerJob:'会社員'};
+
+function browser(url = live) {
+  const submitted = [];
+  const element = () => ({children:[],append(...nodes) { this.children.push(...nodes); },appendChild(node) { this.children.push(node); },remove() {},
+    submit() { submitted.push(Object.fromEntries(this.children.map(input => [input.name,input.value]))); }});
+  const ctx = vm.createContext({URLSearchParams,location:new URL(url),window:{setTimeout() {}},
+    document:{createElement:element,body:element(),addEventListener() {}}});
+  source.forEach(script => vm.runInContext(script,ctx));
+  return {ctx,submitted,run:(code) => vm.runInContext(code,ctx)};
+}
+
+function scenario({person = {}, picks = {}, url} = {}) {
+  const b = browser(url);
+  b.ctx.person = {...profile,...person};
+  b.ctx.picks = {relationship_kind:0,relationship_status:[4],partner_girlfriend:0,contact_path:0,
+    reply_state:1,travel_distance:0,meeting_state:5,reconcile_needs:[7],...picks};
+  b.run(`profile = person; questions = v2QuestionsForProfile(new Map(Object.entries(picks)));
+    answers = questions.map(q => picks[q.key] ?? null);
+    diagnosis = buildDiagnosis();
+    const decision = chooseV2LineRoute(new Set(diagnosis.flags),profile);`);
+  return b;
+}
+
+test('350万円で優先枠、300〜349万円で通常枠。同じ距離・返信・関係の条件を見る', () => {
+  for (const [income,route] of [['250〜299万円','income'],['300〜349万円','first_step'],['350〜399万円','consult'],['500万円以上','consult']]) {
+    const b = scenario({person:{income}});
+    assert.equal(b.run('decision.routeKey'),route);
+    assert.equal(b.run("questions.some(q=>q.key==='travel_distance')"),route !== 'income');
+  }
+  for (const [distance,expected] of [[0,'consult'],[1,'consult'],[2,'consult'],[3,null],[4,null],[null,null]]) {
+    assert.equal(scenario({picks:{travel_distance:distance}}).run('decision.routeKey'),expected);
+  }
+  for (const [reply,expected] of [[0,'consult'],[1,'consult'],[2,'consult'],[3,'consult'],[4,'consult'],[5,null],[6,null],[7,'relationship'],[8,'consult'],[9,'consult']]) {
+    const b = scenario({picks:{reply_state:reply}});
+    assert.equal(b.run('decision.routeKey'),expected,`reply ${reply}`);
+    assert.equal(b.run("questions.some(q=>q.key==='travel_distance')"),expected === 'consult');
+  }
+  for (const meeting of [0,1,2,3,4,5,6]) assert.equal(scenario({picks:{meeting_state:meeting}}).run('decision.routeKey'),'consult');
+});
+
+test('恋人の追加確認は「かもしれない」だけ。分からない・又聞き・推測は除外しない', () => {
+  for (const [girlfriend,evidence,route] of [[0,null,'consult'],[1,0,'relationship'],[1,1,'consult'],
+    [1,2,'consult'],[1,3,'consult'],[1,4,'consult'],[2,null,'relationship'],[3,null,'consult']]) {
+    const b = scenario({picks:{partner_girlfriend:girlfriend,girlfriend_context:evidence}});
+    assert.equal(b.run('decision.routeKey'),route);
+    assert.equal(b.run("questions.some(q=>q.key==='girlfriend_context')"),girlfriend === 1);
+  }
+  const b = scenario({picks:{partner_girlfriend:3,girlfriend_context:0}});
+  assert.equal(b.run('decision.routeKey'),'consult','戻る操作で外れた分岐の回答は使わない');
+});
+
+test('従来の除外・学生・年齢・他導線を維持し、候補以外に距離を聞かない', () => {
+  for (const [person,picks,route] of [
+    [{age:17},{},'young'],[{job:'学生'},{},'student'],[{income:'分からない'},{},null],
+    [{partnerRegion:'海外'},{},null],[{},{relationship_status:[1]},'relationship'],
+    [{income:'500万円以上'},{relationship_status:[3]},'relationship'],
+    [{},{breakup_words:[8]},null],[{},{contact_path:4},'relationship'],[{},{contact_path:5},null]
+  ]) {
+    const b = scenario({person,picks});
+    assert.equal(b.run('decision.routeKey'),route);
+    assert.equal(b.run("questions.some(q=>q.key==='travel_distance'||q.key==='interaction_state')"),false);
+  }
+  const standard = scenario();
+  assert.equal(standard.run('questions.length'),25);
+  assert.equal(standard.run('questions.at(-1).key'),'meeting_state');
+  assert.equal(scenario({person:{age:17}}).run('questions.length'),24);
+  assert.equal(scenario({picks:{partner_girlfriend:1,girlfriend_context:1}}).run('questions.length'),26);
+});
+
+test('表示なしを含め全ルートで既存Formに送信し、一覧用の1行を渡す', () => {
+  const cases = [[{},'未来設計'],[{person:{income:'300〜349万円'}},'復縁への第一歩'],
+    [{person:{age:17}},'初めての復縁'],[{person:{job:'学生'}},'彼を諦めない'],
+    [{person:{income:'250〜299万円'}},'後悔しない'],[{picks:{contact_path:4}},'自分を変える'],
+    [{picks:{reply_state:5}},'表示なし']];
+  for (const [args,keyword] of cases) {
+    const b = scenario({...args,picks:{breakup_words:[0,1],...args.picks}});
+    b.run('renderVersion2Result = () => decision; renderResult(); renderResult();');
+    assert.equal(b.submitted.length,1);
+    const post = b.submitted[0];
+    assert.equal(Object.keys(post).length,9);
+    assert.equal(post['entry.808125093'],profile.name);
+    const saved = post['entry.721169860'];
+    assert.ok(saved.includes(`CTA:${keyword}｜案内判定:`));
+    const fields = saved.split('␟V2LIST1␟')[1].split('␟');
+    assert.equal(fields.length,50);
+    assert.equal(fields[0],keyword);
+    assert.equal(fields[1],'テスト 名前');
+    assert.equal(fields[23],'・「また同じことになると思う」␞・「もう好きじゃない」');
+    assert.equal(fields[26],'␝');
+  }
+  for (const query of ['?preview=1','?demo=ayako','?audience=member','?concept=heart']) {
+    const b = browser(live+query);
+    b.run('submitToGoogleForm({shouldNotWrite:true})');
+    assert.equal(b.submitted.length,0);
+  }
+});

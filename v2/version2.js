@@ -1,5 +1,5 @@
 // This file only changes the purchase-before self-esteem V2.
-function v2Questions(relationshipKind) {
+function v2Questions(relationshipKind, saved = new Map()) {
   const base = coreQuestions.map((q,i) => ({
     ...q, options:[...q.options],
     phase:i < 7 ? '別れ方と今の2人' : i < 14 ? 'あなたの恋愛傾向' : '自信とこれからの関係'
@@ -13,10 +13,22 @@ function v2Questions(relationshipKind) {
   status.multiple = true;
   status.note = '複数選択できます。当てはまるものをすべて選んでください';
   status.options = [
-    ...status.options.slice(0,-1),
+    ...status.options.filter(opt => ['user_partner','married'].includes(opt.flag)),
     option('今回の彼とは不倫関係だった',{flag:'affair'}),
-    option('彼に新しい恋人がいるか分からない',{flag:'status_unknown'})
+    option('どれにも当てはまらない',{exclusive:true})
   ];
+  const girlfriend = question('partner_girlfriend','彼に今、新しく付き合っている人いますか？',[
+    option('いない'), option('いるかもしれない・いそう'), option('確実にいる',{flag:'new_partner'}), option('分からない')
+  ],{phase:status.phase});
+  const relationshipUpdates = [girlfriend];
+  if (saved.get('partner_girlfriend') === 1) relationshipUpdates.push(question('girlfriend_context','「いるかもしれない・いそう」と思ったきっかけは？',[
+    option('彼から、付き合っている人がいると直接聞いた',{flag:'new_partner'}),
+    option('知人から「彼女がいるかも」と聞いた'),
+    option('女性と一緒にいるところや、気になる投稿を見た'),
+    option('本人からは聞いていないけど、なんとなくそう思った'),
+    option('はっきりしたきっかけは分からない')
+  ],{phase:status.phase}));
+  base.splice(base.indexOf(status)+1,0,...relationshipUpdates);
   const contact = byKey('contact_path');
   contact.options[2] = option('職場・学校・趣味・共通の知人などで接点がある',{contact:1});
   contact.options[4] = option('彼にブロックされている',{contact:3,flag:'blocked'});
@@ -100,6 +112,39 @@ function v2Questions(relationshipKind) {
   return [...opening,...base];
 }
 
+function v2DistanceQuestion() {
+  return question('travel_distance','今、2人はどのくらい離れた場所に住んでいますか？',[
+    option('近くに住んでいて、会いに行きやすい',{canTravel:true}),
+    option('無理なく日帰りで会える距離',{canTravel:true}),
+    option('時間やお金はかかるけど、日帰りで会える',{canTravel:true}),
+    option('日帰りで会うのは難しい'), option('今はどれくらい離れているか分からない')
+  ]);
+}
+
+function v2QuestionsForProfile(saved = new Map(), info = profile) {
+  const base = v2Questions(saved.get('relationship_kind'),saved);
+  const chosen = q => {
+    const value = saved.get(q.key);
+    return (q.multiple ? (Array.isArray(value) ? value : []) : Number.isInteger(value) ? [value] : []).map(index => q.options[index]);
+  };
+  const contact = chosen(base.find(q => q.key === 'contact_path'))[0] || {};
+  if (contact.flag === 'no_contact') return [...base,...noContactBranch];
+  if (contact.contact >= 3) return [...base,...blockedBranch];
+
+  const originalReply = contactBranch[0];
+  const reply = {
+    ...originalReply,
+    options: originalReply.options.flatMap(opt => opt.reply === 3 ? [
+      option('連絡したけど、既読のまま返事が来ていない',{reply:3,flag:'read_ignored'}),
+      option('連絡したけど、未読のまま返事が来ていない',{reply:3,flag:'unread_ignored'}),
+      option('彼にブロックされている',{reply:3,flag:'blocked'})
+    ] : [opt])
+  };
+  const flags = new Set([...base,reply].flatMap(q => chosen(q).map(opt => opt?.flag).filter(Boolean)));
+  const near = Number.isInteger(saved.get(reply.key)) && isV2ConsultRoute(v2BeforeDistance(flags,info).routeKey);
+  return [...base,reply,...(near ? [v2DistanceQuestion()] : []),contactBranch[1]];
+}
+
 const v2Prefectures = '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県 海外'.split(' ');
 const v2Occupations = '看護師 医療系専門職 保育士・幼稚園教諭 介護士・福祉職 教員・学校関係 事務職 営業職 販売・接客・サービス業 美容関係 IT・エンジニア・Web関係 クリエイティブ職 製造・工場・技術職 専門職・士業 上記に当てはまらない'.split(' ');
 const v2StudentWork = ['まだお仕事はしていない','アルバイト・パートをしている','会社員として働いている','自営業・フリーランスなどで働いている'];
@@ -168,13 +213,18 @@ function readV2Profile(side) {
 
 const v2LineRoutes = {
   consult:{word:'未来設計'},
+  first_step:{word:'復縁への第一歩'},
   income:{word:'後悔しない'},
   student:{word:'彼を諦めない'},
   young:{word:'初めての復縁'},
   relationship:{word:'自分を変える'}
 };
 
-function chooseV2LineRoute(flags, info) {
+function isV2ConsultRoute(routeKey) {
+  return routeKey === 'consult' || routeKey === 'first_step';
+}
+
+function v2BeforeDistance(flags, info) {
   const reasons = (...pairs) => pairs.filter(([,matched]) => matched).map(([reason]) => reason);
   const relationship = reasons(
     ['既婚',flags.has('married')], ['不倫関係',flags.has('affair')],
@@ -191,26 +241,57 @@ function chooseV2LineRoute(flags, info) {
   if (prospectIncomeOptions.slice(0,3).includes(info.income) || info.income === '現在は収入がない') {
     return {routeKey:'income',reason:info.income === '現在は収入がない' ? '本人の収入なし' : '本人年収300万円未満'};
   }
-  const uncertain = reasons(
-    ['彼に新しい恋人がいるか不明',flags.has('status_unknown')],
-    ['彼に気になる女性がいる可能性',flags.has('possible_other')],
-    ['本人の年収不明',!prospectIncomeOptions.slice(3).includes(info.income)]
-  );
-  if (uncertain.length) return {routeKey:null,reason:uncertain.join('／')};
-  return {routeKey:'consult',reason:'成人・学生以外・本人年収300万円以上・除外条件なし'};
+  if (!prospectIncomeOptions.slice(3).includes(info.income)) return {routeKey:null,reason:'本人の年収不明'};
+  const ignored = reasons(['送信後に既読のまま返信なし',flags.has('read_ignored')],['送信後に未読のまま返信なし',flags.has('unread_ignored')]);
+  if (ignored.length) return {routeKey:null,reason:ignored.join('／')};
+  return info.income === '300〜349万円'
+    ? {routeKey:'first_step',reason:'成人・学生以外・本人年収300〜349万円・除外条件なし'}
+    : {routeKey:'consult',reason:'成人・学生以外・本人年収350万円以上・除外条件なし'};
+}
+
+function chooseV2LineRoute(flags, info, distance = selectedByKey('travel_distance')[0]) {
+  const provisional = v2BeforeDistance(flags,info);
+  if (!isV2ConsultRoute(provisional.routeKey) || distance?.canTravel === true) return provisional;
+  return {routeKey:null,reason:distance?.text || '会える距離か未確認'};
 }
 
 // Retain the original Google Form entries (Sheet Q1–Q7) while grouping by
 // stable question keys, not by the positions that shift between V2 branches.
 const v2AnswerColumns = {
   'entry.1005036062':['relationship_kind','relationship_duration','elapsed','initiator','breakup_style'],
-  'entry.199990545':['breakup_reason','breakup_words','relationship_status'],
+  'entry.199990545':['breakup_reason','breakup_words','relationship_status','partner_girlfriend','girlfriend_context'],
   'entry.838626022':['contact_path','trigger','thought'],
   'entry.1200021442':['anxious_actions','self_abandon','partner_reaction'],
   'entry.1848582778':['repeat_pattern','current_self','past_experience','belief'],
-  'entry.1178729743':['why_reconcile','desired_relation','reconcile_needs','reply_state','meeting_state','interaction_state',
+  'entry.1178729743':['why_reconcile','desired_relation','reconcile_needs','reply_state','travel_distance','meeting_state',
     'block_trigger','after_block','current_distance','last_contact','lost_contact_reason','safe_contact_path']
 };
+
+// Stable key order for the separate Sheets view. Keep the original Form fields intact.
+const v2ListQuestionKeys = [
+  'relationship_kind','relationship_duration','elapsed','initiator','breakup_style','breakup_reason','breakup_words',
+  'relationship_status','partner_girlfriend','girlfriend_context','travel_distance','contact_path','trigger','thought',
+  'anxious_actions','self_abandon','partner_reaction','repeat_pattern','current_self','past_experience','belief',
+  'why_reconcile','desired_relation','reconcile_needs','reply_state','meeting_state','block_trigger','after_block',
+  'current_distance','last_contact','lost_contact_reason','safe_contact_path'
+];
+
+function buildV2ListPayload({routeKey,reason}, now = Date.now()) {
+  const keyword = v2LineRoutes[routeKey]?.word ?? '表示なし';
+  const bucket = routeKey === 'consult' ? '優先アポ候補' : routeKey === 'first_step' ? '通常アポ候補' : 'アポ対象外';
+  const timestamp = new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0,16).replace('T',' ');
+  const questionValues = v2ListQuestionKeys.map(key => {
+    const q = questions.find(item => item.key === key);
+    const values = selectedByKey(key).map(item => typeof item === 'string' ? item : item.text);
+    return (q?.multiple ? values.map(value => `・${value}`) : values).join('\n');
+  });
+  const fields = [keyword,profile.name,profile.income,bucket,timestamp,profile.age,profile.region,profile.job,
+    profile.profession,profile.studentWork,profile.partnerName,profile.partnerAge,profile.partnerRegion,
+    profile.partnerJob,profile.partnerProfession,profile.partnerStudentWork,profile.partnerIncome,
+    ...questionValues,reason];
+  const encode = value => String(value ?? '').replace(/[␝␞␟]/g,' ').replace(/\r\n?|\n/g,'␞') || '␝';
+  return `␟V2LIST1␟${fields.map(encode).join('␟')}`;
+}
 
 function buildV2FormData({routeKey,reason}) {
   const keyword = v2LineRoutes[routeKey]?.word ?? '表示なし';
@@ -237,9 +318,9 @@ function buildV2FormData({routeKey,reason}) {
       '対象:購入前','コンセプト:自己肯定感','診断版:V2',
       `heart_score:${diagnosis.heartScore}`, `heart_level:${diagnosis.heartLevel}`, `heart_tags:${diagnosis.tags.join(',')}`,
       `stage:${diagnosis.stage}`, `belief:${diagnosis.belief}`, `flags:${diagnosis.flags.join(',')}`,
-      `除外:${routeKey === 'consult' ? 'なし' : reason}`, `CTA:${keyword}`, `案内判定:${reason}`,
+      `除外:${isV2ConsultRoute(routeKey) ? 'なし' : reason}`, `CTA:${keyword}`, `案内判定:${reason}`,
       `相談見込み点:${diagnosis.leadScore}`, `本人年収点:${diagnosis.incomeScore}`, `連絡経路加点:${diagnosis.contactScore}`
-    ].join('｜')
+    ].join('｜') + buildV2ListPayload({routeKey,reason})
   };
 }
 
@@ -342,7 +423,7 @@ function v2CurrentScene(name,flags) {
       dont:[contactLimit ? '別のSNSや電話、共通の知人などを使って連絡を取ろうとしないことです。連絡先が残っていても、それは連絡してよいという意味ではありません' : '今の関係を変えてほしいと迫ったり、返事だけを理由に距離を縮めようとしたりしないことです']
     };
   }
-  if (flags.has('no_contact') || !reply || reply === '別れてからまだ連絡していない' || reply === '既読・未読スルーが多い') {
+  if (flags.has('no_contact') || !reply || reply === '別れてからまだ連絡していない' || flags.has('read_ignored') || flags.has('unread_ignored')) {
     const notSent = reply === '別れてからまだ連絡していない';
     return {
       title:notSent ? 'まだ連絡していないことと、彼の気持ちは別です' : '今は、やり取りができているとは言えない状態です',
@@ -480,7 +561,7 @@ function renderVersion2Result() {
   offer.hidden = !route;
   $('member-panel').hidden = true;
   const followup = offer.querySelector('.manual-followup-note');
-  followup.hidden = routeKey !== 'consult';
+  followup.hidden = !isV2ConsultRoute(routeKey);
   if (route) {
     renderV2ResultLines(offer.querySelector('h3'),['ここからの復縁作戦は','僕と一緒に考えましょう。']);
     renderV2ResultLines($('keyword-copy'),[name+'さんにぴったりの復縁方法を','僕も一緒に考えます！']);
@@ -491,7 +572,7 @@ function renderVersion2Result() {
     $('result-keyword').textContent = route.word;
     $('copy-keyword-btn').textContent = '「'+route.word+'」をコピーする';
     $('copy-status').textContent = '';
-    if (routeKey === 'consult') renderV2ResultLines(followup.querySelector('p:not(.followup-title)'),['お送りいただいたLINEを確認します']);
+    if (isV2ConsultRoute(routeKey)) renderV2ResultLines(followup.querySelector('p:not(.followup-title)'),['お送りいただいたLINEを確認します']);
   }
   showScreen('result-screen');
   return decision;
@@ -502,6 +583,10 @@ function renderVersion2Result() {
 const v2OptionLineBreaks = new Map([
   '付き合ってはいなかったけど、|恋人に近い関係だった',
   '直接会ったことはなく、|LINEやSNSでやり取りしていた',
+  '連絡したけど、|既読のまま返事が来ていない',
+  '連絡したけど、|未読のまま返事が来ていない',
+  '女性と一緒にいるところや、|気になる投稿を見た',
+  '本人からは聞いていないけど、|なんとなくそう思った',
   '自分から別れたため、|彼から理由は聞いていない',
   '職場・学校・趣味・共通の知人などで|接点がある',
   '会えない日に、彼が何をしているか|分からなかった時',
@@ -666,13 +751,13 @@ function initializeVersion2() {
 
 function showAyakoDemo() {
   profile = {...profile,name:'あやこ',age:28,job:'会社員',income:'400〜449万円',region:'東京都',partnerRegion:'神奈川県'};
-  questions = [...v2Questions(0),...contactBranch];
   const preset = {
     relationship_kind:0,relationship_duration:6,elapsed:1,initiator:2,breakup_style:0,breakup_reason:2,
-    breakup_words:[0],relationship_status:[0],contact_path:0,trigger:0,thought:0,
+    breakup_words:[0],relationship_status:[4],partner_girlfriend:0,contact_path:0,trigger:0,thought:0,
     anxious_actions:[5,9],self_abandon:3,partner_reaction:7,repeat_pattern:1,current_self:2,past_experience:[0],belief:[4],
-    why_reconcile:[1],desired_relation:[0],reconcile_needs:[3],reply_state:1,meeting_state:1,interaction_state:3
+    why_reconcile:[1],desired_relation:[0],reconcile_needs:[3],reply_state:1,travel_distance:1,meeting_state:1
   };
+  questions = v2QuestionsForProfile(new Map(Object.entries(preset)));
   answers = questions.map(q => preset[q.key] ?? null);
   diagnosis = buildDiagnosis();
   completed = true;
