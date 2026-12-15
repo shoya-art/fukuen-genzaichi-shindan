@@ -77,7 +77,7 @@ test('従来の除外・学生・年齢・他導線を維持し、候補以外�
   assert.equal(scenario({picks:{partner_girlfriend:1,girlfriend_context:1}}).run('questions.length'),27);
 });
 
-test('離婚歴・元夫・子どもは既存の複数選択にのみ追加。追加設問やキーワード変更なし', () => {
+test('子どもありは同居・別居とも通常枠。離婚歴や元夫だけなら従来どおり', () => {
   const baseline = scenario();
   const family = "questions.find(q=>q.key==='relationship_status')";
   assert.equal(baseline.run("optionText('relationship_status')"),'どれにも当てはまらない');
@@ -85,9 +85,10 @@ test('離婚歴・元夫・子どもは既存の複数選択にのみ追加。�
   assert.equal(baseline.run(family+'.options.length'),9);
   for (const [status,review] of [[[4],''],[[5],'復縁相手が元夫'],[[6],'子どもあり'],
     [[7],'子どもあり'],[[4,5,7],'復縁相手が元夫・子どもあり'],[[4,6,7],'子どもあり']]) {
-    for (const [income,expected] of [['350〜399万円','consult'],['300〜349万円','first_step']]) {
+    for (const income of ['300〜349万円','350〜399万円','400〜449万円','450〜499万円','500万円以上']) {
+      const normal = income === '300〜349万円' || status.includes(6) || status.includes(7);
       const b = scenario({person:{income},picks:{relationship_status:status}});
-      assert.equal(b.run('decision.routeKey'),expected);
+      assert.equal(b.run('decision.routeKey'),normal ? 'first_step' : 'consult');
       assert.equal(b.run("decision.reason.split('／個別確認：')[1] || ''"),review);
       assert.equal(b.run('questions.map(q=>q.key).join()'),baseline.run('questions.map(q=>q.key).join()'));
       assert.equal(b.run('diagnosis.heartScore'),baseline.run('diagnosis.heartScore'));
@@ -95,6 +96,9 @@ test('離婚歴・元夫・子どもは既存の複数選択にのみ追加。�
       const form = b.run('buildV2FormData(decision)');
       const row = form['entry.721169860'].split('␟V2LIST1␟')[1].split('␟');
       assert.equal(row.length,52);
+      assert.equal(row[0],normal ? '復縁への第一歩' : '未来設計');
+      assert.equal(row[2],income);
+      assert.equal(row[3],normal ? '通常アポ候補' : '優先アポ候補');
       assert.equal(row[49],b.run('decision.reason'));
       if (status.join() === '4,5,7') {
         assert.equal(row[24],'・過去に離婚したことがある␞・復縁したい彼は元旦那さん␞・自分に子どもがいる（別々に暮らしている）');
@@ -129,6 +133,8 @@ test('相談経験は全ルートで聞き、②と④だけ裏側の確認ポ�
 
 test('表示なしを含め全ルートで既存Formに送信し、一覧用の1行を渡す', () => {
   const cases = [[{},'未来設計'],[{person:{income:'300〜349万円'}},'復縁への第一歩'],
+    [{picks:{relationship_status:[6],reply_state:9,meeting_state:6}},'復縁への第一歩'],
+    [{picks:{relationship_status:[4,7],reply_state:9,meeting_state:6}},'復縁への第一歩'],
     [{person:{age:17}},'初めての復縁'],[{person:{job:'学生'}},'彼を諦めない'],
     [{person:{income:'250〜299万円'}},'後悔しない'],[{picks:{contact_path:4}},'自分を変える'],
     [{picks:{reply_state:5}},'表示なし']];

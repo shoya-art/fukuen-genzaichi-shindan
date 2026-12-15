@@ -265,10 +265,13 @@ function chooseV2LineRoute(flags, info, distance = selectedByKey('travel_distanc
   const provisional = v2BeforeDistance(flags,info);
   if (!isV2ConsultRoute(provisional.routeKey)) return provisional;
   if (distance?.canTravel !== true) return {routeKey:null,reason:distance?.text || '会える距離か未確認'};
-  // Family context is for manual follow-up only, not a proxy for ability to pay.
+  // Only change the priority of an eligible consultation, never its eligibility.
   const review = [];
   if (flags.has('former_spouse')) review.push('復縁相手が元夫');
-  if (flags.has('has_children')) review.push('子どもあり');
+  if (flags.has('has_children')) {
+    review.push('子どもあり');
+    if (provisional.routeKey === 'consult') provisional.routeKey = 'first_step';
+  }
   if (review.length) provisional.reason += '／個別確認：' + review.join('・');
   return provisional;
 }
