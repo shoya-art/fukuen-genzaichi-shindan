@@ -22,7 +22,7 @@ function browser(url = live) {
 function scenario({person = {}, picks = {}, url} = {}) {
   const b = browser(url);
   b.ctx.person = {...profile,...person};
-  b.ctx.picks = {relationship_kind:0,relationship_status:[4],partner_girlfriend:0,contact_path:0,
+  b.ctx.picks = {relationship_kind:0,relationship_status:[8],partner_girlfriend:0,contact_path:0,
     reply_state:1,travel_distance:0,meeting_state:5,reconcile_needs:[7],...picks};
   b.run(`profile = person; questions = v2QuestionsForProfile(new Map(Object.entries(picks)));
     answers = questions.map(q => picks[q.key] ?? null);
@@ -75,6 +75,43 @@ test('従来の除外・学生・年齢・他導線を維持し、候補以外�
   assert.equal(standard.run('questions.at(-1).key'),'meeting_state');
   assert.equal(scenario({person:{age:17}}).run('questions.length'),25);
   assert.equal(scenario({picks:{partner_girlfriend:1,girlfriend_context:1}}).run('questions.length'),27);
+});
+
+test('離婚歴・元夫・子どもは既存の複数選択にのみ追加。追加設問やキーワード変更なし', () => {
+  const baseline = scenario();
+  const family = "questions.find(q=>q.key==='relationship_status')";
+  assert.equal(baseline.run("optionText('relationship_status')"),'どれにも当てはまらない');
+  assert.equal(baseline.run(family+'.options.filter(o=>o.exclusive).length'),1);
+  assert.equal(baseline.run(family+'.options.length'),9);
+  for (const [status,review] of [[[4],''],[[5],'復縁相手が元夫'],[[6],'子どもあり'],
+    [[7],'子どもあり'],[[4,5,7],'復縁相手が元夫・子どもあり'],[[4,6,7],'子どもあり']]) {
+    for (const [income,expected] of [['350〜399万円','consult'],['300〜349万円','first_step']]) {
+      const b = scenario({person:{income},picks:{relationship_status:status}});
+      assert.equal(b.run('decision.routeKey'),expected);
+      assert.equal(b.run("decision.reason.split('／個別確認：')[1] || ''"),review);
+      assert.equal(b.run('questions.map(q=>q.key).join()'),baseline.run('questions.map(q=>q.key).join()'));
+      assert.equal(b.run('diagnosis.heartScore'),baseline.run('diagnosis.heartScore'));
+      assert.equal(b.run('diagnosis.stage'),baseline.run('diagnosis.stage'));
+      const form = b.run('buildV2FormData(decision)');
+      const row = form['entry.721169860'].split('␟V2LIST1␟')[1].split('␟');
+      assert.equal(row.length,52);
+      assert.equal(row[49],b.run('decision.reason'));
+      if (status.join() === '4,5,7') {
+        assert.equal(row[24],'・過去に離婚したことがある␞・復縁したい彼は元旦那さん␞・自分に子どもがいる（別々に暮らしている）');
+        assert.match(form['entry.199990545'],/復縁したい彼は元旦那さん／自分に子どもがいる（別々に暮らしている）/);
+      }
+    }
+  }
+  for (const [person,picks,route] of [
+    [{age:17},{},'young'],[{job:'学生'},{},'student'],[{income:'250〜299万円'},{},'income'],
+    [{},{relationship_status:[1,6]},'relationship'],[{},{relationship_status:[3,7]},'relationship'],
+    [{},{contact_path:4},'relationship'],[{},{partner_girlfriend:2},'relationship'],
+    [{},{reply_state:5},null],[{},{travel_distance:3},null]
+  ]) {
+    const b = scenario({person,picks:{relationship_status:[5,7],...picks}});
+    assert.equal(b.run('decision.routeKey'),route);
+    assert.doesNotMatch(b.run('decision.reason'),/個別確認/);
+  }
 });
 
 test('相談経験は全ルートで聞き、②と④だけ裏側の確認ポイントに載せる', () => {

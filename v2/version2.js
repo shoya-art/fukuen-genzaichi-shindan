@@ -9,12 +9,16 @@ function v2Questions(relationshipKind, saved = new Map()) {
   byKey('elapsed').options.push('関係が終わったか、はっきりしていない');
   byKey('breakup_words').options.splice(-1,0,option('「この先、2人でうまくいく自信がない」',{flag:'future_doubt'}));
   const status = byKey('relationship_status');
-  status.text = '現在の2人の状況や、付き合っていた頃の関係で、<br>当てはまるものを教えてください';
+  status.text = 'あなたと彼の関係や、現在の状況について<br>当てはまるものを教えてください';
   status.multiple = true;
   status.note = '複数選択できます。当てはまるものをすべて選んでください';
   status.options = [
     ...status.options.filter(opt => ['user_partner','married'].includes(opt.flag)),
     option('今回の彼とは不倫関係だった',{flag:'affair'}),
+    option('過去に離婚したことがある'),
+    option('復縁したい彼は元旦那さん',{flag:'former_spouse'}),
+    option('自分に子どもがいる（一緒に暮らしている）',{flag:'has_children'}),
+    option('自分に子どもがいる（別々に暮らしている）',{flag:'has_children'}),
     option('どれにも当てはまらない',{exclusive:true})
   ];
   const girlfriend = question('partner_girlfriend','彼に今、新しく付き合っている人いますか？',[
@@ -259,8 +263,14 @@ function v2BeforeDistance(flags, info) {
 
 function chooseV2LineRoute(flags, info, distance = selectedByKey('travel_distance')[0]) {
   const provisional = v2BeforeDistance(flags,info);
-  if (!isV2ConsultRoute(provisional.routeKey) || distance?.canTravel === true) return provisional;
-  return {routeKey:null,reason:distance?.text || '会える距離か未確認'};
+  if (!isV2ConsultRoute(provisional.routeKey)) return provisional;
+  if (distance?.canTravel !== true) return {routeKey:null,reason:distance?.text || '会える距離か未確認'};
+  // Family context is for manual follow-up only, not a proxy for ability to pay.
+  const review = [];
+  if (flags.has('former_spouse')) review.push('復縁相手が元夫');
+  if (flags.has('has_children')) review.push('子どもあり');
+  if (review.length) provisional.reason += '／個別確認：' + review.join('・');
+  return provisional;
 }
 
 // Retain the original Google Form entries (Sheet Q1–Q7) while grouping by
@@ -593,6 +603,8 @@ function renderVersion2Result() {
 // Use the same rule as V1's result copy: break between complete phrases
 // and omit the comma at the visible end of a manually broken line.
 const v2OptionLineBreaks = new Map([
+  '自分に子どもがいる|（一緒に暮らしている）',
+  '自分に子どもがいる|（別々に暮らしている）',
   '付き合ってはいなかったけど、|恋人に近い関係だった',
   '直接会ったことはなく、|LINEやSNSでやり取りしていた',
   '連絡したけど、|既読のまま返事が来ていない',
@@ -673,7 +685,7 @@ const v2QuestionPhrases = {
   breakup_style:['別れ方で一番近いものは','どれですか？'],
   breakup_reason:['彼から伝えられた','別れの理由で、','一番近いものはどれですか？'],
   breakup_words:['別れ際や別れた後、','彼から言われた言葉は','ありますか？'],
-  relationship_status:['現在の2人の状況や、','付き合っていた頃の関係で、','当てはまるものを','教えてください'],
+  relationship_status:['あなたと彼の関係や、','現在の状況について','当てはまるものを','教えてください'],
   contact_path:['現在、彼との','連絡手段はありますか？'],
   trigger:['彼との関係で、','特に不安になりやすかったのは','どんな時ですか？'],
   thought:['不安になった時、','頭の中に浮かびやすかった','言葉はどれですか？'],
@@ -767,7 +779,7 @@ function showAyakoDemo() {
   profile = {...profile,name:'あやこ',age:28,job:'会社員',income:'400〜449万円',region:'東京都',partnerRegion:'神奈川県'};
   const preset = {
     relationship_kind:0,relationship_duration:6,elapsed:1,initiator:2,breakup_style:0,breakup_reason:2,
-    breakup_words:[0],relationship_status:[4],partner_girlfriend:0,contact_path:0,trigger:0,thought:0,
+    breakup_words:[0],relationship_status:[8],partner_girlfriend:0,contact_path:0,trigger:0,thought:0,
     anxious_actions:[5,9],self_abandon:3,partner_reaction:7,repeat_pattern:1,current_self:2,past_experience:[0],belief:[4],
     why_reconcile:[1],desired_relation:[0],reconcile_needs:[3],past_support:[1,3],reply_state:1,travel_distance:1,meeting_state:1
   };
